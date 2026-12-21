@@ -100,6 +100,24 @@ public class Name extends AbstractJsContactObject {
   }
 
   /**
+   * True when {@code components} is non-null and non-empty. Does not allocate.
+   *
+   * @return true when name components are present
+   */
+  public boolean hasComponents() {
+    return assigned(components);
+  }
+
+  /**
+   * True when {@code sortAs} is non-null and non-empty. Does not allocate.
+   *
+   * @return true when sort keys are present
+   */
+  public boolean hasSortAs() {
+    return assigned(sortAs);
+  }
+
+  /**
    * Display string: {@link #full} if non-empty, otherwise components joined
    * with {@link #defaultSeparator} (space if unset). {@code separator}
    * components are inserted verbatim and suppress the default separator.

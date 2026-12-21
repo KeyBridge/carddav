@@ -53,6 +53,14 @@ public class Relation extends AbstractJsContactObject {
     super("Relation");
   }
 
+  /**
+   * True when {@code relation} is non-null and non-empty. Does not allocate.
+   *
+   * @return true when relation types are present
+   */
+  public boolean hasRelation() {
+    return assigned(relation);
+  }
 
   //<editor-fold defaultstate="collapsed" desc="Accessors">
   /**

@@ -40,7 +40,7 @@ Maven: `org.ietf.rfc:carddav:1.0.0`. JDK 11. JSON-B/JSON-P APIs are `provided`. 
 - Do not give jCard its own contact type. It is JSON over the vCard AST.
 - Do not implement CardDAV HTTP (OPTIONS, REPORT, MKCOL), xCard, or JPA here.
 - Do not depend on `lib-jsonb-adapter`.
-- Do not use `List.of()` for bean collections you will mutate. Map/list getters allocate empty mutable collections; they never return null.
+- Do not use `List.of()` for bean collections you will mutate. Map/list getters allocate empty mutable collections; they never return null. Use `hasEmails()` / `hasComponents()` (same pattern) to test presence without allocating.
 - Do not strip unknown properties to “simplify” the model.
 
 ## Recipes
@@ -149,9 +149,18 @@ Learned: 2026-12-21.
 
 We do this because RFC 9553 stores multi-valued properties as Id-keyed maps, and JSON-B must round-trip that shape. Programmatic access still needs list-style and primary-value helpers. Developers also want add-one-entry methods, not only collection setters.
 
-Therefore: store `Map<String, T>` as the RFC does. Getters/setters remain the JSON-B surface (`@JsonbTransient` on helpers). Add methods live outside the Accessors fold: `addEmail`, `putEmail(id, …)`, `removeEmail`, value iterators, `primaryEmail`, and the same pattern on other maps and on the vCard property list. Map and list getters return empty mutable collections, never null.
+Therefore: store `Map<String, T>` as the RFC does. Getters/setters remain the JSON-B surface (`@JsonbTransient` on helpers). Add methods live outside the Accessors fold: `addEmail`, `putEmail(id, …)`, `removeEmail`, value iterators, `primaryEmail`, and the same pattern on other maps and on the vCard property list. Map and list getters return empty mutable collections, never null. Pair them with `has*` helpers that inspect the field without allocating, so converters and equals can treat unset as null.
 
 Applies to: JSContact and vCard types.
+Learned: 2026-12-21.
+
+## Convenience accessors are allowed; RFC shape is not
+
+We do this because this library is not a frozen implementation, and persistence and callers need presence checks and similar helpers, but the wire and in-memory maps must stay RFC-faithful.
+
+Therefore: add `has*`, enums of registered tokens, and other convenience methods when they help a consumer. Do not change Id-keyed maps, omit-unset JSON, or unknown-token preservation to make persistence easier.
+
+Applies to: JSContact types and JSON-B config.
 Learned: 2026-12-21.
 
 ## java.time and Locale on the types; converters on the wire

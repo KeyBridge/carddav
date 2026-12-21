@@ -817,6 +817,107 @@ public class Card extends AbstractJsContactObject {
     return best;
   }
 
+  /**
+   * Presence helpers that inspect the field without allocating an empty map
+   * or list. JSON-B and persistence converters must use these instead of
+   * {@code getX() != null}.
+   */
+  public boolean hasMembers() {
+    return assigned(members);
+  }
+
+  public boolean hasRelatedTo() {
+    return assigned(relatedTo);
+  }
+
+  public boolean hasName() {
+    return name != null;
+  }
+
+  public boolean hasNicknames() {
+    return assigned(nicknames);
+  }
+
+  public boolean hasOrganizations() {
+    return assigned(organizations);
+  }
+
+  public boolean hasSpeakToAs() {
+    return speakToAs != null;
+  }
+
+  public boolean hasTitles() {
+    return assigned(titles);
+  }
+
+  public boolean hasEmails() {
+    return assigned(emails);
+  }
+
+  public boolean hasOnlineServices() {
+    return assigned(onlineServices);
+  }
+
+  public boolean hasPhones() {
+    return assigned(phones);
+  }
+
+  public boolean hasPreferredLanguages() {
+    return assigned(preferredLanguages);
+  }
+
+  public boolean hasCalendars() {
+    return assigned(calendars);
+  }
+
+  public boolean hasSchedulingAddresses() {
+    return assigned(schedulingAddresses);
+  }
+
+  public boolean hasAddresses() {
+    return assigned(addresses);
+  }
+
+  public boolean hasCryptoKeys() {
+    return assigned(cryptoKeys);
+  }
+
+  public boolean hasDirectories() {
+    return assigned(directories);
+  }
+
+  public boolean hasLinks() {
+    return assigned(links);
+  }
+
+  public boolean hasMedia() {
+    return assigned(media);
+  }
+
+  public boolean hasLocalizations() {
+    return assigned(localizations);
+  }
+
+  public boolean hasAnniversaries() {
+    return assigned(anniversaries);
+  }
+
+  public boolean hasKeywords() {
+    return assigned(keywords);
+  }
+
+  public boolean hasNotes() {
+    return assigned(notes);
+  }
+
+  public boolean hasPersonalInfo() {
+    return assigned(personalInfo);
+  }
+
+  public boolean hasVCardProps() {
+    return assigned(vCardProps);
+  }
+
   //<editor-fold defaultstate="collapsed" desc="Accessors">
   /**
    * Returns the JSContact version (RFC 9553 Section 2.1.2).

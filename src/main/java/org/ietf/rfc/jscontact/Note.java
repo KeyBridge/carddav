@@ -56,6 +56,14 @@ public class Note extends AbstractJsContactObject {
     super("Note");
   }
 
+  /**
+   * True when {@code author} is non-null. Does not allocate.
+   *
+   * @return true when an author is present
+   */
+  public boolean hasAuthor() {
+    return author != null;
+  }
 
   //<editor-fold defaultstate="collapsed" desc="Accessors">
   /**

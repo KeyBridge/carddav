@@ -94,6 +94,15 @@ public abstract class AbstractResource extends AbstractJsContactObject {
     super(type);
   }
 
+  /**
+   * True when {@code contexts} is non-null and non-empty. Does not allocate.
+   *
+   * @return true when contexts are present
+   */
+  public boolean hasContexts() {
+    return assigned(contexts);
+  }
+
   //<editor-fold defaultstate="collapsed" desc="Accessors">
   /**
    * Returns the resource kind (RFC 9553 Section 1.4.4).

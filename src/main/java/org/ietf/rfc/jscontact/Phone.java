@@ -67,6 +67,24 @@ public class Phone extends AbstractJsContactObject {
     super("Phone");
   }
 
+  /**
+   * True when {@code features} is non-null and non-empty. Does not allocate.
+   *
+   * @return true when features are present
+   */
+  public boolean hasFeatures() {
+    return assigned(features);
+  }
+
+  /**
+   * True when {@code contexts} is non-null and non-empty. Does not allocate.
+   *
+   * @return true when contexts are present
+   */
+  public boolean hasContexts() {
+    return assigned(contexts);
+  }
+
 
   //<editor-fold defaultstate="collapsed" desc="Accessors">
   /**

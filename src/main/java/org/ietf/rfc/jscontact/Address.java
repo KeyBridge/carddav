@@ -120,6 +120,24 @@ public class Address extends AbstractJsContactObject {
     getComponents().add(component);
   }
 
+  /**
+   * True when {@code components} is non-null and non-empty. Does not allocate.
+   *
+   * @return true when address components are present
+   */
+  public boolean hasComponents() {
+    return assigned(components);
+  }
+
+  /**
+   * True when {@code contexts} is non-null and non-empty. Does not allocate.
+   *
+   * @return true when contexts are present
+   */
+  public boolean hasContexts() {
+    return assigned(contexts);
+  }
+
 
   //<editor-fold defaultstate="collapsed" desc="Accessors">
   /**

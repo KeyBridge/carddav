@@ -16,6 +16,7 @@
 package org.ietf.rfc.jscontact;
 
 import jakarta.json.bind.annotation.JsonbProperty;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -55,6 +56,7 @@ public abstract class AbstractJsContactObject {
    * RFC 7095 Section 3.3. Values are {@link String} or {@code String[]}
    * ({@code List&lt;String&gt;} in this graph).
    */
+  @JsonbProperty("vCardParams")
   protected Map<String, Object> vCardParams;
 
   /**
@@ -62,6 +64,7 @@ public abstract class AbstractJsContactObject {
    * JSContact type (RFC 9555 Section 2.15.3). Optional. Case-insensitive;
    * MUST match the {@code name} ABNF in RFC 6350 Section 3.3 when set.
    */
+  @JsonbProperty("vCardName")
   protected String vCardName;
 
   /**
@@ -96,6 +99,35 @@ public abstract class AbstractJsContactObject {
       vCardParams = new LinkedHashMap<>();
     }
     vCardParams.put(name, value);
+  }
+
+  /**
+   * True when {@code map} is non-null and non-empty. Does not allocate.
+   *
+   * @param map field value; may be null
+   * @return true when the map has entries
+   */
+  protected static boolean assigned(Map<?, ?> map) {
+    return map != null && !map.isEmpty();
+  }
+
+  /**
+   * True when {@code values} is non-null and non-empty. Does not allocate.
+   *
+   * @param values field value; may be null
+   * @return true when the collection has entries
+   */
+  protected static boolean assigned(Collection<?> values) {
+    return values != null && !values.isEmpty();
+  }
+
+  /**
+   * True when {@code vCardParams} is non-null and non-empty. Does not allocate.
+   *
+   * @return true when unmapped vCard parameters are present
+   */
+  public boolean hasVCardParams() {
+    return assigned(vCardParams);
   }
 
   //<editor-fold defaultstate="collapsed" desc="Accessors">

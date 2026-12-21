@@ -75,6 +75,23 @@ public class Organization extends AbstractJsContactObject {
     getUnits().add(unit);
   }
 
+  /**
+   * True when {@code units} is non-null and non-empty. Does not allocate.
+   *
+   * @return true when units are present
+   */
+  public boolean hasUnits() {
+    return assigned(units);
+  }
+
+  /**
+   * True when {@code contexts} is non-null and non-empty. Does not allocate.
+   *
+   * @return true when contexts are present
+   */
+  public boolean hasContexts() {
+    return assigned(contexts);
+  }
 
   //<editor-fold defaultstate="collapsed" desc="Accessors">
   /**

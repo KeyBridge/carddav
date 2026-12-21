@@ -27,7 +27,9 @@ import jakarta.json.bind.JsonbConfig;
  * map RFC 9553 Section 1.4.5 UTCDateTime to {@link java.time.Instant}, RFC 9553 Section 2.1.5
  * language (RFC 5646) to {@link java.util.Locale}, and RFC 9555 Section 2.15.1
  * {@code vCardProps} / JCardProp to RFC 7095 property arrays. JSON {@code null} values are
- * omitted so unset Card fields stay off the wire.
+ * omitted so unset Card fields stay off the wire. Property access is fields, not
+ * getters, because map getters allocate empty collections and would emit empty
+ * JSON objects the RFC omits.
  * <p>
  * {@link AnniversaryDateDeserializer} is not registered here. It is scoped to Anniversary
  * {@code date} only; a global registration would treat every Card as a PartialDate.
@@ -72,7 +74,9 @@ public final class JsContactJsonb {
   public static JsonbConfig baseConfig() {
     return new JsonbConfig()
         .withAdapters(new JsonbUtcDateTimeAdapter(), new JsonbLocaleAdapter(), new JsonbJCardPropAdapter())
-        .withNullValues(false);
+        .withNullValues(false)
+        // fields not getters — map getters allocate empty collections
+        .withPropertyVisibilityStrategy(new JsContactFieldVisibility());
   }
 
   /**
