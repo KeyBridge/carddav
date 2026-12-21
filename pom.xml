@@ -11,42 +11,48 @@
   <artifactId>lib-carddav</artifactId>
   <version>1.0-SNAPSHOT</version>
   <packaging>jar</packaging>
-  
-  
+
   <name>lib-carddav</name>
-  <description>CardDAV Implementation in Java
+  <description>CardDAV and JSContact implementation in Java
 
-    CardDAV is an open-standard protocol (defined in RFC 6352) that lets 
-    devices sync, store, and manage contact data on a server using WebDAV 
-    over HTTP/HTTPS, typically in the vCard format.
-    
-    vCard is a text message format used to represent and exchange information
-    about individuals and other entities (e.g., formatted and structured
-    name and delivery addresses, email address, multiple telephone numbers,
-    photograph, logo, audio clips, etc.).
-
-    xCard is an XML  representation
-    for vCard.  The underlying data structure is exactly the same,
-    enabling a 1-to-1 mapping between the original vCard format and the
-    XML representation.  The XML formatting may be preferred in some
-    contexts where an XML engine is readily available and may be reused
-    instead of writing a stand-alone vCard parser.
-
-    vCard and xCard The formats are defined in Request for Comments: 6350 and 6351, 
-    which obsolete RFCs 2425, 2426, and 4770, and update RFC 2739.
-
-    History
-    v1.0.0 - rewrite all to implement updated RFCs                    2026-12-21
-    
-    
+    In-memory types and codecs for JSContact (RFC 9553), vCard 4 (RFC 6350,
+    RFC 9554), jCard (RFC 7095), conversion (RFC 9555), and a thin CardDAV
+    address-book resource model (RFC 6352).
   </description>
-  
+
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+    </license>
+  </licenses>
+
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
-  
- 
+
   <dependencies>
+    <dependency>
+      <groupId>jakarta.json.bind</groupId>
+      <artifactId>jakarta.json.bind-api</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.json</groupId>
+      <artifactId>jakarta.json-api</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.eclipse</groupId>
+      <artifactId>yasson</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.eclipse.parsson</groupId>
+      <artifactId>parsson</artifactId>
+      <version>1.1.7</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>com.thedeanda</groupId>
       <artifactId>lorem</artifactId>
@@ -56,6 +62,4 @@
     </dependency>
   </dependencies>
 
-  
-  
 </project>
