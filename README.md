@@ -13,7 +13,8 @@ Build a JSContact `Card`, read and write it as JSON, convert it to vCard 4 or jC
 | Convert JSContact ↔ vCard | `CardConverter` (RFC 9555) |
 | Model an address book | `AddressBook` / `AddressObject` |
 
-How to build, read, write, and convert: **[Developer guide](docs/developer-guide.md)**.
+How to build, read, write, and convert: **[Developer guide](docs/developer-guide.md)**.  
+Agents: start at **[AGENTS.md](AGENTS.md)** (how). Requirements at the bottom of that file are why, for edits to this module.
 
 ## Why this is relevant
 
@@ -73,7 +74,7 @@ RFC 6351 (xCard) is in [`docs/rfc/rfc6351.txt`](docs/rfc/rfc6351.txt) and is **h
 | `org.ietf.rfc.convert` | RFC 9555 `CardConverter` |
 | `org.ietf.rfc.carddav` | `AddressBook` / `AddressObject` |
 
-Maven coordinates: `org.ietf.rfc:lib-carddav:1.0-SNAPSHOT`. JDK 11. JSON-B and JSON-P APIs are `provided`; you supply an implementation at runtime (tests use Yasson and Parsson).
+Maven coordinates: `org.ietf.rfc:lib-carddav:1.0.0`. JDK 11. JSON-B and JSON-P APIs are `provided`; you supply an implementation at runtime (tests use Yasson and Parsson).
 
 ## License
 

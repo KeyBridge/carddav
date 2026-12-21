@@ -1,8 +1,131 @@
 # lib-carddav
 
-In-memory contact and address-book types for JSContact (RFC 9553) and a thin CardDAV resource model (RFC 6352). Lives at `~/Workspace/lib/oss/lib-carddav`.
+How to **use** this library. Path: `~/Workspace/lib/oss/lib-carddav`. Do not reopen the RFCs for ordinary import, export, or CRM work. Why lives under [Requirements](#requirements) — open it only if a rule below forbids the approach you wanted, or if you are changing this module.
+
+**Canonical type:** `org.ietf.rfc.jscontact.Card`. Everything else is interchange or a collection wrapper.
+
+```text
+.vcf / vCard text          jCard JSON
+        \                     /
+         -->  VCard AST  --CardConverter-->  Card  <-- JSContact JSON
+              (property list)   RFC 9555     (Id maps)
+```
+
+## Task → call
+
+| Task | Call |
+|---|---|
+| Create / mutate a contact | `Card.getInstance(uid)` then setters / `add*` |
+| JSContact JSON in/out | `CardReader` / `CardWriter` |
+| `.vcf` / vCard 4 text in/out | `VCardReader` / `VCardWriter` |
+| jCard JSON in/out | `JCardReader` / `JCardWriter` (returns/takes `VCard`, not `Card`) |
+| vCard/jCard ↔ JSContact | `Rfc9555CardConverter.getInstance()` — never copy fields |
+| Address book of contacts | `AddressBook` + `AddressObject` (body is `Card`) |
+| Display name | `card.displayName()` |
+
+Maven: `org.ietf.rfc:lib-carddav:1.0.0`. JDK 11. JSON-B/JSON-P APIs are `provided`. No `record`.
+
+## Do
+
+- Keep application state on `Card`. Convert at the edge.
+- Use `addEmail` / `putEmail` / `removeEmail` / `emailValues` / `primaryEmail` (same pattern on phone, address, nickname, org, title, note, …).
+- Leave `vCardProps`, `vCardParams`, `vCardName` on the object if you round-trip; they are unmapped vCard bits.
+- Timestamps: `Instant`. Language: `Locale`. Incomplete dates: `PartialDate` / `DateAndOrTime`.
+- Address-book identity: `AddressObject.href` is the resource id. `Card.uid` is the contact id. Use `findByHref` vs `findByUid` accordingly.
+
+## Do not
+
+- Do not field-copy `VCard` ↔ `Card`. Use `CardConverter`.
+- Do not invent `AbstractCard` or a contact-body interface. `AddressObject.card` is `Card`.
+- Do not give jCard its own contact type. It is JSON over the vCard AST.
+- Do not implement CardDAV HTTP (OPTIONS, REPORT, MKCOL), xCard, or JPA here.
+- Do not depend on `lib-jsonb-adapter`.
+- Do not use `List.of()` for bean collections you will mutate. Map/list getters allocate empty mutable collections; they never return null.
+- Do not strip unknown properties to “simplify” the model.
+
+## Recipes
+
+### JSContact
+
+```java
+Card card = Card.getInstance("urn:uuid:f81d4fae-7dec-11d0-a765-00a0c91e6bf6");
+Name name = new Name();
+name.setFull("Jane Doe");
+card.setName(name);
+EmailAddress email = new EmailAddress();
+email.setAddress("jane@example.com");
+card.addEmail(email);
+
+String json = new CardWriter().write(card);
+Card again = new CardReader().read(json);
+```
+
+`uid` + `version` are mandatory on the wire. `getInstance` sets both (`version` = `"1.0"`).
+
+### vCard 4 text
+
+```java
+VCard vcard = new VCardReader().read(vcfText);
+String vcf = new VCardWriter().write(vcard);
+VCardProperty email = vcard.first("EMAIL");   // case-insensitive
+```
+
+Writer always emits `BEGIN:VCARD` / `VERSION:4.0` / `END:VCARD`. BEGIN/END/VERSION are not stored on the AST.
+
+### jCard
+
+```java
+VCard vcard = new JCardReader().read(jcardJson);
+String jcard = new JCardWriter().write(vcard);
+```
+
+Then convert if you need a `Card`: `converter.toJsContact(vcard)`.
+
+### Convert
+
+```java
+CardConverter conv = Rfc9555CardConverter.getInstance();
+Card card = conv.toJsContact(vcard);   // missing UID → stable generated uid
+VCard back = conv.toVCard(card);
+```
+
+Import path: reader → `toJsContact` → work on `Card`. Export path: `toVCard` → writer.
+
+### Address book
+
+```java
+AddressBook book = new AddressBook();
+book.addAddressObject("jane.vcf", card);   // href, Card; etag unset
+book.findByHref("jane.vcf");
+book.findByUid(card.getUid());
+String json = new AddressBookWriter().write(book);
+```
+
+## Packages (do not search the tree for these)
+
+| Package | Open for |
+|---|---|
+| `org.ietf.rfc.jscontact` | `Card` and nested types |
+| `org.ietf.rfc.jscontact.util` | `CardReader`, `CardWriter` |
+| `org.ietf.rfc.vcard` | `VCard`, `VCardProperty` |
+| `org.ietf.rfc.vcard.util` | `VCardReader`, `VCardWriter` |
+| `org.ietf.rfc.jcard.util` | `JCardReader`, `JCardWriter` |
+| `org.ietf.rfc.convert` | `CardConverter`, `Rfc9555CardConverter` |
+| `org.ietf.rfc.carddav` | `AddressBook`, `AddressObject` |
+| `org.ietf.rfc.carddav.util` | `AddressBookReader`, `AddressBookWriter` |
+
+## Off the rails
+
+| Problem | Then |
+|---|---|
+| Why a rule exists | [Requirements](#requirements) below |
+| Human-oriented how | `docs/developer-guide.md` |
+| Spec text | `docs/rfc/rfc9553.txt` (JSContact), `rfc6350.txt` (vCard), `rfc7095.txt` (jCard), `rfc9555.txt` (convert), `rfc6352.txt` (CardDAV), `rfc9554.txt` / `rfc6868.txt` (vCard updates / param encoding) |
+| Changing this module | [Requirements](#requirements) below |
 
 ## Requirements
+
+Constraints for anyone **editing this library**. Consumers do not need this section.
 
 ## JSContact is the canonical contact
 
@@ -74,4 +197,13 @@ We do this because RFC 6352 polymorphism is media-type conversion at the HTTP ed
 Therefore: `AddressObject.card` is `org.ietf.rfc.jscontact.Card`. Do not introduce `AbstractCard` or a contact-body interface. A later CardDAV server converts that Card to the requested media type with the existing codecs. Raw octets plus a media type may sit beside the Card later; they do not replace it.
 
 Applies to: `org.ietf.rfc.carddav.AddressObject`.
+Learned: 2026-12-21.
+
+## AGENTS.md is the how
+
+We do this because an agent will begin with how and only look for why if it goes off the rails. Building this library is done; the next agent is a consumer. A parallel cheat sheet would compete with the file agents already open first.
+
+Therefore: this file leads with use (task → call, do/don't, recipes). Requirements stay below for edits to this module. Do not keep `docs/agent-cheat-sheet.md`. Do not require RFC re-reads for ordinary use.
+
+Applies to: `AGENTS.md`.
 Learned: 2026-12-21.

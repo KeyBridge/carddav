@@ -2,7 +2,7 @@
 
 How to build this module and how to read, write, and convert contacts.
 
-If you only need the one-glance picture (what this is, what you can do, which RFCs), start at the [README](../README.md). This page is the how.
+If you only need the one-glance picture (what this is, what you can do, which RFCs), start at the [README](../README.md). This page is the how. Agents: start at [AGENTS.md](../AGENTS.md).
 
 ## What you are holding
 
@@ -21,13 +21,13 @@ Call the **reader/writer** for the format you have. Call **`CardConverter`** onl
 
 ## Build
 
-Coordinates: `org.ietf.rfc:lib-carddav:1.0-SNAPSHOT`. Language: JDK 11. Parent: `keybridge-lib` 1.3.0.
+Coordinates: `org.ietf.rfc:lib-carddav:1.0.0`. Language: JDK 11. Parent: `keybridge-lib` 1.3.0.
 
 ```xml
 <dependency>
   <groupId>org.ietf.rfc</groupId>
   <artifactId>lib-carddav</artifactId>
-  <version>1.0-SNAPSHOT</version>
+  <version>1.0.0</version>
 </dependency>
 ```
 
