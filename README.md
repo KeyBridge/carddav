@@ -74,7 +74,7 @@ RFC 6351 (xCard) is in [`docs/rfc/rfc6351.txt`](docs/rfc/rfc6351.txt) and is **h
 | `org.ietf.rfc.convert` | RFC 9555 `CardConverter` |
 | `org.ietf.rfc.carddav` | `AddressBook` / `AddressObject` |
 
-Maven coordinates: `org.ietf.rfc:lib-carddav:1.0.0`. JDK 11. JSON-B and JSON-P APIs are `provided`; you supply an implementation at runtime (tests use Yasson and Parsson).
+Maven coordinates: `org.ietf.rfc:carddav:1.0.0`. JDK 11. JSON-B and JSON-P APIs are `provided`; you supply an implementation at runtime (tests use Yasson and Parsson).
 
 ## License
 

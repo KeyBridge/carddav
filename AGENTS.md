@@ -23,7 +23,7 @@ How to **use** this library. Path: `~/Workspace/lib/oss/lib-carddav`. Do not reo
 | Address book of contacts | `AddressBook` + `AddressObject` (body is `Card`) |
 | Display name | `card.displayName()` |
 
-Maven: `org.ietf.rfc:lib-carddav:1.0.0`. JDK 11. JSON-B/JSON-P APIs are `provided`. No `record`.
+Maven: `org.ietf.rfc:carddav:1.0.0`. JDK 11. JSON-B/JSON-P APIs are `provided`. No `record`.
 
 ## Do
 

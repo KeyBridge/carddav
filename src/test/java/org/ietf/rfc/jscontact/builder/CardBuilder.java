@@ -45,7 +45,7 @@ public class CardBuilder {
     card.setKind(Kind.INDIVIDUAL);
     card.setLanguage(Locale.US);
     card.setCreated(Instant.parse("2022-09-30T14:35:10Z"));
-    card.setProdId("lib-carddav-test");
+    card.setProdId("carddav-test");
     Name name = new Name();
     name.setIsOrdered(Boolean.TRUE);
     NameComponent given = new NameComponent();

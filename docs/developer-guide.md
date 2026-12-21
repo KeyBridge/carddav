@@ -21,12 +21,12 @@ Call the **reader/writer** for the format you have. Call **`CardConverter`** onl
 
 ## Build
 
-Coordinates: `org.ietf.rfc:lib-carddav:1.0.0`. Language: JDK 11. Parent: `keybridge-lib` 1.3.0.
+Coordinates: `org.ietf.rfc:carddav:1.0.0`. Language: JDK 11. Parent: `keybridge-lib` 1.3.0.
 
 ```xml
 <dependency>
   <groupId>org.ietf.rfc</groupId>
-  <artifactId>lib-carddav</artifactId>
+  <artifactId>carddav</artifactId>
   <version>1.0.0</version>
 </dependency>
 ```
