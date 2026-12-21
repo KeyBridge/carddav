@@ -66,3 +66,12 @@ Therefore: model `AddressBook` (collection) and `AddressObject` (href, etag, car
 
 Applies to: `org.ietf.rfc.carddav`.
 Learned: 2026-12-21.
+
+## Address object body is JSContact Card
+
+We do this because RFC 6352 polymorphism is media-type conversion at the HTTP edge (vCard 3 vs 4, advertised formats), not a second in-memory contact model. JSContact is the canonical contact; vCard and jCard are interchange.
+
+Therefore: `AddressObject.card` is `org.ietf.rfc.jscontact.Card`. Do not introduce `AbstractCard` or a contact-body interface. A later CardDAV server converts that Card to the requested media type with the existing codecs. Raw octets plus a media type may sit beside the Card later; they do not replace it.
+
+Applies to: `org.ietf.rfc.carddav.AddressObject`.
+Learned: 2026-12-21.
