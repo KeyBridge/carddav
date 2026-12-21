@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>keybridge.pom</groupId>
+    <artifactId>keybridge-lib</artifactId>
+    <version>1.3.0</version>
+  </parent>
+
+  <groupId>org.ietf.rfc</groupId>
+  <artifactId>lib-carddav</artifactId>
+  <version>1.0-SNAPSHOT</version>
+  <packaging>jar</packaging>
+  
+  
+  <name>lib-carddav</name>
+  <description>CardDAV Implementation in Java
+
+    CardDAV is an open-standard protocol (defined in RFC 6352) that lets 
+    devices sync, store, and manage contact data on a server using WebDAV 
+    over HTTP/HTTPS, typically in the vCard format.
+    
+    vCard is a text message format used to represent and exchange information
+    about individuals and other entities (e.g., formatted and structured
+    name and delivery addresses, email address, multiple telephone numbers,
+    photograph, logo, audio clips, etc.).
+
+    xCard is an XML  representation
+    for vCard.  The underlying data structure is exactly the same,
+    enabling a 1-to-1 mapping between the original vCard format and the
+    XML representation.  The XML formatting may be preferred in some
+    contexts where an XML engine is readily available and may be reused
+    instead of writing a stand-alone vCard parser.
+
+    vCard and xCard The formats are defined in Request for Comments: 6350 and 6351, 
+    which obsolete RFCs 2425, 2426, and 4770, and update RFC 2739.
+
+    History
+    v1.0.0 - rewrite all to implement updated RFCs                    2026-12-21
+    
+    
+  </description>
+  
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+  
+ 
+  <dependencies>
+    <dependency>
+      <groupId>com.thedeanda</groupId>
+      <artifactId>lorem</artifactId>
+      <version>2.2</version>
+      <scope>test</scope>
+      <type>jar</type>
+    </dependency>
+  </dependencies>
+
+  
+  
+</project>
