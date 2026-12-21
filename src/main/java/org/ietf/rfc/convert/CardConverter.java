@@ -19,11 +19,34 @@ import org.ietf.rfc.jscontact.Card;
 import org.ietf.rfc.vcard.VCard;
 
 /**
- * RFC 9555 conversion between in-memory JSContact and vCard.
+ * Converts between the in-memory JSContact {@link Card} (RFC 9553) and the
+ * vCard {@link VCard} AST (RFC 6350, with RFC 9554 additions) using the mapping
+ * in RFC 9555.
  * <p>
- * Unknown or unmapped elements use the RFC escape hatches ({@code vCardProps},
- * {@code vCardParams}, {@code vCardName}, and reverse {@code JSPROP} /
- * {@code JSCOMPS} / {@code JSPTR}). They are not dropped.
+ * This interface exists so callers have a stable, RFC-named conversion surface
+ * ({@link #toJsContact(VCard)} and {@link #toVCard(Card)}) without depending on
+ * a particular implementation class. The two contact models are parallel ASTs;
+ * they do not share fields. Conversion is specified, not invented: RFC 9555
+ * Section 2 is vCard→JSContact, Section 3 is JSContact→vCard, and Appendix A
+ * indexes the property map. jCard (RFC 7095) is JSON over the vCard AST and
+ * therefore rides this converter (RFC 9555 §1.1) rather than a third model.
+ * <p>
+ * Expected implementation: apply RFC 9555 in both directions on in-memory ASTs
+ * only (no text or JSON codecs). Follow §2, §3, and Appendix A; do not invent a
+ * private mapping. A vCard without UID MUST receive a generated Card
+ * {@code uid} that is the same for the same vCard (RFC 9555 §2.1.1); do not use
+ * {@code UUID.randomUUID()}. When PROP-ID is present, use it as the JSContact
+ * Id (RFC 9555 §2.1.2, §2.3.18); on the reverse path, every multi-valued
+ * property MUST set PROP-ID to the map key (RFC 9555 §3.1). FN comes from
+ * {@code name.full}, else a derived value with DERIVED=TRUE, else the empty
+ * value (RFC 9555 §3.1). TIMESTAMP values become {@link java.time.Instant} and
+ * LANGUAGE-TAG / Card {@code language} become {@link java.util.Locale} at this
+ * boundary. Unknown or unmapped elements MUST survive the RFC escape hatches
+ * and MUST NOT be dropped (stricter than the RFC MAY): {@code vCardProps}
+ * (§2.15.1), {@code vCardParams} (§2.15.2), {@code vCardName} (§2.15.3), and
+ * reverse JSPROP (§3.2.1), JSCOMPS (§3.3.1), and JSPTR (§3.3.2). TIME,
+ * DATE-TIME, DATE-AND-OR-TIME, and month-or-day-only DATE go to those hatches
+ * (RFC 9555 §2.2.2), not a fake datetime.
  *
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
@@ -31,18 +54,29 @@ import org.ietf.rfc.vcard.VCard;
 public interface CardConverter {
 
   /**
-   * Convert a vCard AST to a JSContact Card (RFC 9555 §2).
+   * Convert a vCard AST to a JSContact Card (RFC 9555 Section 2).
+   * <p>
+   * Applies the general rules in §2.1 (uid in §2.1.1, choosing identifiers in
+   * §2.1.2) and the per-property mappings in §§2.4–2.15. Unmapped properties
+   * become {@code vCardProps} entries (RFC 9555 §2.15.1), not omissions.
    *
-   * @param vCard source; null yields an empty Card with a generated uid
-   * @return Card
+   * @param vCard source AST; {@code null} yields an empty Card whose uid is
+   *              generated from a stable empty seed, never a random UUID
+   * @return a Card; never {@code null}. {@code uid} is always set.
    */
   Card toJsContact(VCard vCard);
 
   /**
-   * Convert a JSContact Card to a vCard AST (RFC 9555 §3).
+   * Convert a JSContact Card to a vCard AST (RFC 9555 Section 3).
+   * <p>
+   * Applies the reverse of Section 2 plus the extra rules in §3.1: PROP-ID on
+   * each multi-valued property, FN derivation, and unknown-property handling
+   * via JSPROP/JSPTR (§3.2.1, §3.3.2) and JSCOMPS (§3.3.1). {@code vCardProps}
+   * entries convert back to vCard properties.
    *
-   * @param card source
-   * @return VCard
+   * @param card source Card; {@code null} yields an empty {@link VCard} with no
+   *             properties
+   * @return a VCard AST; never {@code null}
    */
   VCard toVCard(Card card);
 }

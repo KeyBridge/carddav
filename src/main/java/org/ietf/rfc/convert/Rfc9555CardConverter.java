@@ -51,24 +51,70 @@ import org.ietf.rfc.vcard.VCardProperty;
 import org.ietf.rfc.vcard.type.VCardValueType;
 
 /**
- * RFC 9555 CardConverter. Methods group by RFC section.
+ * RFC 9555 implementation of {@link CardConverter}. Methods group by the RFC
+ * 9555 section they implement.
  * <p>
- * Generated uid is UUIDv5 of a canonical property walk (name, group, value),
- * not {@code UUID.randomUUID()}.
+ * Section 2 ({@link #toJsContact(VCard)}) walks the vCard property list.
+ * {@link #convertProperty(Card, VCardProperty)} dispatches KIND (§2.4.2), FN
+ * (§2.5.2), N (§2.5.5), NICKNAME (§2.5.6), PHOTO (§2.5.7), ANNIVERSARY / BDAY /
+ * DEATHDATE (§2.5.1), ADR (§2.6.1), EMAIL (§2.7.1), IMPP / SOCIALPROFILE
+ * (§2.7.2, §2.7.5), LANGUAGE (§2.7.4; LANG §2.7.3 is stored as Card
+ * {@code language}, not {@code preferredLanguages}), TEL (§2.7.6), MEMBER (§2.9.3),
+ * ORG (§2.9.4), RELATED (§2.9.5), TITLE / ROLE (§2.9.6), CATEGORIES (§2.11.1),
+ * CREATED (§2.11.3), NOTE (§2.11.4), PRODID (§2.11.5), REV (§2.11.6), UID
+ * (§2.11.8 / §2.1.1), and URL (§2.11.9). Unmapped properties become
+ * {@code vCardProps} (RFC 9555 §2.15.1). Unmapped parameters become
+ * {@code vCardParams} (RFC 9555 §2.15.2). IMPP / SOCIALPROFILE / TITLE / ROLE
+ * / anniversary kind preserve {@code vCardName} (RFC 9555 §2.15.3).
+ * <p>
+ * Section 3 ({@link #toVCard(Card)}) applies the reverse: one vCard property
+ * per Id-map entry, each with PROP-ID set to the map key (RFC 9555 §3.1,
+ * §2.3.18). FN is {@code name.full}, else a derived display name with
+ * DERIVED=TRUE, else the empty value (RFC 9555 §3.1). ADR is written as an
+ * 18-component structured value (RFC 9554). {@code vCardProps} entries convert
+ * back to vCard properties.
+ * <p>
+ * A missing vCard UID becomes a UUIDv5 of {@link #canonicalSeed(VCard)} (name,
+ * group, and value in property order), not {@code UUID.randomUUID()} (RFC 9555
+ * §2.1.1). When PROP-ID is absent, {@link IdUtility#nextId()} supplies a valid
+ * RFC 9553 Id (RFC 9555 §2.1.2). TIMESTAMP values become {@link Instant};
+ * LANGUAGE-TAG / Card {@code language} become {@link Locale}.
  *
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */
 public class Rfc9555CardConverter implements CardConverter {
 
+  /**
+   * Factory for the RFC 9555 converter.
+   * <p>
+   * Each call returns a new instance. The converter is stateless; instances
+   * are interchangeable.
+   *
+   * @return a converter; never {@code null}
+   */
   public static CardConverter getInstance() {
     return new Rfc9555CardConverter();
   }
 
+  /**
+   * {@inheritDoc}
+   * <p>
+   * Copies UID when present (RFC 9555 §2.1.1, §2.11.8). A missing or empty UID
+   * becomes {@link IdUtility#uidFromSeed(String)} of {@link #canonicalSeed(VCard)},
+   * so the same vCard yields the same uid. A {@code null} source yields an
+   * empty Card whose uid is seeded from {@code "empty"}. Remaining properties
+   * are dispatched by {@link #convertProperty(Card, VCardProperty)}.
+   *
+   * @param vCard source AST; {@code null} yields an empty Card with a generated
+   *              uid
+   * @return a Card; never {@code null}. {@code uid} is always set
+   */
   @Override
   public Card toJsContact(VCard vCard) {
     Card card = new Card();
     if (vCard == null) {
+      // RFC 9555 §2.1.1: generated uid MUST be stable for the same vCard
       card.setUid(IdUtility.uidFromSeed("empty"));
       return card;
     }
@@ -84,6 +130,19 @@ public class Rfc9555CardConverter implements CardConverter {
     return card;
   }
 
+  /**
+   * {@inheritDoc}
+   * <p>
+   * Writes UID, KIND (omitted when {@link Kind#INDIVIDUAL}), FN/N, emails,
+   * phones, addresses, organizations, titles, nicknames, notes, CATEGORIES,
+   * RELATED, online services, media and links, anniversaries, PRODID, CREATED,
+   * REV, LANGUAGE, then reconstructs each {@code vCardProps} entry as a vCard
+   * property (RFC 9555 §3.1, §2.15.1). A {@code null} source yields an empty
+   * {@link VCard}.
+   *
+   * @param card source Card; {@code null} yields an empty VCard
+   * @return a VCard AST; never {@code null}
+   */
   @Override
   public VCard toVCard(Card card) {
     VCard v = new VCard();
@@ -135,6 +194,20 @@ public class Rfc9555CardConverter implements CardConverter {
     return v;
   }
 
+  /**
+   * Dispatch one vCard property onto the Card (RFC 9555 Section 2).
+   * <p>
+   * UID, BEGIN, END, and VERSION are skipped here: UID was already applied in
+   * {@link #toJsContact(VCard)}; BEGIN and END do not convert (RFC 9555
+   * §2.4.1); VERSION is not stored on the Card (RFC 9555 §2.11.10 would place
+   * it in {@code vCardProps}). LANGUAGE (RFC 9555 §2.7.4) and LANG (RFC 9555
+   * §2.7.3) both set {@link Card#setLanguage(Locale)}; LANG is not converted
+   * to {@code preferredLanguages}. Unmapped names, including extensions,
+   * become {@code vCardProps} (RFC 9555 §2.15.1) rather than being dropped.
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    source property; a {@code null} name is ignored
+   */
   private void convertProperty(Card card, VCardProperty p) {
     String n = p.nameUpper();
     if (n == null) {
@@ -224,11 +297,22 @@ public class Rfc9555CardConverter implements CardConverter {
         }
         break;
       default:
+        // RFC 9555 §2.15.1: unknown properties survive as vCardProps
         card.addVCardProp(toJCardProp(p));
         break;
     }
   }
 
+  /**
+   * Convert FN to {@code name.full} (RFC 9555 §2.5.2).
+   * <p>
+   * The first FN without a competing {@code full} fills {@code Name.full}.
+   * Further FN properties convert to {@code vCardProps} (RFC 9555 §2.15.1),
+   * matching the “all other FN properties” rule in §2.5.2.
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    FN property; {@link VCardProperty#textValue()} is the full name
+   */
   private void convertFn(Card card, VCardProperty p) {
     if (card.getName() == null) {
       card.setName(new Name());
@@ -236,10 +320,22 @@ public class Rfc9555CardConverter implements CardConverter {
     if (card.getName().getFull() == null) {
       card.getName().setFull(p.textValue());
     } else {
+      // extra FN survives as vCardProps, not a second full name
       card.addVCardProp(toJCardProp(p));
     }
   }
 
+  /**
+   * Convert N to {@link Name} components (RFC 9555 §2.5.5, Table 1).
+   * <p>
+   * Structured positions map to surname, given, given2, title, credential,
+   * surname2, and generation (RFC 9554 seven-component N). Empty component
+   * values are skipped. This implementation always sets {@code isOrdered} to
+   * {@code true}; RFC 9555 §2.5.5 would set it from JSCOMPS (§3.3.1) instead.
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    N property; structured values are the seven N components
+   */
   private void convertN(Card card, VCardProperty p) {
     Name name = card.getName() == null ? new Name() : card.getName();
     card.setName(name);
@@ -254,6 +350,16 @@ public class Rfc9555CardConverter implements CardConverter {
     addNameParts(name, s, 6, "generation");
   }
 
+  /**
+   * Append non-empty values from one N structured position as
+   * {@link NameComponent} entries of the given kind (RFC 9555 §2.5.5 Table 1).
+   *
+   * @param name  destination Name; never {@code null}
+   * @param s     structured N value; {@code null} or a short list is a no-op
+   * @param index zero-based N component index in {@code 0..6}
+   * @param kind  RFC 9553 NameComponent kind token ({@code surname},
+   *              {@code given}, …); never {@code null}
+   */
   private static void addNameParts(Name name, List<List<String>> s, int index, String kind) {
     if (s == null || index >= s.size()) {
       return;
@@ -269,6 +375,18 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Convert EMAIL to an {@link EmailAddress} in {@code emails} (RFC 9555
+   * §2.7.1).
+   * <p>
+   * The Id is PROP-ID when present, otherwise a generated RFC 9553 Id (RFC
+   * 9555 §2.1.2, §2.3.18). PREF and TYPE (home→private, work) become
+   * {@code pref} and {@code contexts} (RFC 9555 §2.3.17, §2.3.22). Remaining
+   * parameters go to {@code vCardParams} (RFC 9555 §2.15.2).
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    EMAIL property; {@link VCardProperty#textValue()} is the address
+   */
   private void convertEmail(Card card, VCardProperty p) {
     EmailAddress e = new EmailAddress();
     e.setAddress(p.textValue());
@@ -277,6 +395,18 @@ public class Rfc9555CardConverter implements CardConverter {
     card.putEmail(idOf(p), e);
   }
 
+  /**
+   * Convert TEL to a {@link Phone} in {@code phones} (RFC 9555 §2.7.6).
+   * <p>
+   * The number is the TEL value. TYPE {@code work}/{@code home}/{@code private}
+   * become contexts ({@code home} maps to {@code private}, RFC 9555 §2.3.22).
+   * Other TYPE values become {@code features} (RFC 9555 Table 3). The default
+   * vCard type {@code voice} is not stored as a feature (RFC 9555 §2.7.6: the
+   * Phone features property is absent by default).
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    TEL property; {@link VCardProperty#textValue()} is the number
+   */
   private void convertTel(Card card, VCardProperty p) {
     Phone phone = new Phone();
     phone.setNumber(p.textValue());
@@ -297,6 +427,22 @@ public class Rfc9555CardConverter implements CardConverter {
     card.putPhone(idOf(p), phone);
   }
 
+  /**
+   * Convert ADR to an {@link Address} in {@code addresses} (RFC 9555 §2.6.1,
+   * Table 2).
+   * <p>
+   * RFC 9554 extends ADR to 18 structured components. Positions 0–6 are the
+   * RFC 6350 components (post office box through country); positions 7–17 are
+   * the RFC 9554 additions (room, apartment, floor, number, name, building,
+   * block, subdistrict, district, landmark, direction). The RFC 6350
+   * “extended address” and “street address” slots also map to
+   * {@code apartment} and {@code name} for pre-9554 values. Empty component
+   * values are skipped. {@code isOrdered} is set {@code true} (this
+   * implementation does not parse JSCOMPS, RFC 9555 §3.3.1).
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    ADR property; structured values are the ADR components
+   */
   private void convertAdr(Card card, VCardProperty p) {
     Address a = new Address();
     a.setIsOrdered(Boolean.TRUE);
@@ -327,6 +473,17 @@ public class Rfc9555CardConverter implements CardConverter {
     card.putAddress(idOf(p), a);
   }
 
+  /**
+   * Convert ORG to an {@link Organization} in {@code organizations} (RFC 9555
+   * §2.9.4).
+   * <p>
+   * The first structured component is {@code name}; later components become
+   * {@link OrgUnit} entries. A non-structured TEXT value is treated as the
+   * organization name alone.
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    ORG property; structured or text value
+   */
   private void convertOrg(Card card, VCardProperty p) {
     Organization org = new Organization();
     List<List<String>> s = p.getStructuredValues();
@@ -350,6 +507,18 @@ public class Rfc9555CardConverter implements CardConverter {
     card.putOrganization(idOf(p), org);
   }
 
+  /**
+   * Convert TITLE or ROLE to a {@link Title} in {@code titles} (RFC 9555
+   * §2.9.6).
+   * <p>
+   * ROLE sets {@code kind} to {@code role}; TITLE sets {@code kind} to
+   * {@code title}. {@code vCardName} preserves the source property name (RFC
+   * 9555 §2.15.3).
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    TITLE or ROLE property; {@link VCardProperty#textValue()} is
+   *             the title name
+   */
   private void convertTitle(Card card, VCardProperty p) {
     Title t = new Title();
     t.setName(p.textValue());
@@ -358,6 +527,18 @@ public class Rfc9555CardConverter implements CardConverter {
     card.putTitle(idOf(p), t);
   }
 
+  /**
+   * Convert NICKNAME to one {@link Nickname} per text value (RFC 9555
+   * §2.5.6).
+   * <p>
+   * PREF and TYPE convert via {@link #applyPrefContexts}. Each value gets its
+   * own map entry (generated Id; NICKNAME is not PROP-ID keyed per value in
+   * this implementation).
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    NICKNAME property; {@link VCardProperty#getTextValues()} may
+   *             be multi-valued
+   */
   private void convertNickname(Card card, VCardProperty p) {
     for (String n : p.getTextValues()) {
       Nickname nick = new Nickname();
@@ -367,12 +548,26 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Convert NOTE to a {@link Note} in {@code notes} (RFC 9555 §2.11.4).
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    NOTE property; {@link VCardProperty#textValue()} is the note
+   *             text
+   */
   private void convertNote(Card card, VCardProperty p) {
     Note n = new Note();
     n.setNote(p.textValue());
     card.putNote(idOf(p), n);
   }
 
+  /**
+   * Convert PHOTO to a {@link Media} with {@code kind} {@code photo} (RFC 9555
+   * §2.5.7).
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    PHOTO property; {@link VCardProperty#textValue()} is the URI
+   */
   private void convertPhoto(Card card, VCardProperty p) {
     Media m = new Media();
     m.setKind("photo");
@@ -380,12 +575,30 @@ public class Rfc9555CardConverter implements CardConverter {
     card.putMedia(idOf(p), m);
   }
 
+  /**
+   * Convert URL to a {@link Link} in {@code links} (RFC 9555 §2.11.9).
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    URL property; {@link VCardProperty#textValue()} is the URI
+   */
   private void convertUrl(Card card, VCardProperty p) {
     Link link = new Link();
     link.setUri(p.textValue());
     card.putLink(idOf(p), link);
   }
 
+  /**
+   * Convert IMPP or SOCIALPROFILE to an {@link OnlineService} (RFC 9555
+   * §2.7.2, §2.7.5).
+   * <p>
+   * {@code vCardName} preserves IMPP versus SOCIALPROFILE (RFC 9555 §2.15.3).
+   * SERVICE-TYPE becomes {@code service} (RFC 9555 §2.3.20); USERNAME becomes
+   * {@code user} (RFC 9555 §2.3.24). The property value is stored as
+   * {@code uri}.
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    IMPP or SOCIALPROFILE property
+   */
   private void convertOnline(Card card, VCardProperty p) {
     OnlineService s = new OnlineService();
     s.setUri(p.textValue());
@@ -401,6 +614,18 @@ public class Rfc9555CardConverter implements CardConverter {
     card.putOnlineService(idOf(p), s);
   }
 
+  /**
+   * Convert BDAY, ANNIVERSARY, or DEATHDATE to an {@link Anniversary} (RFC
+   * 9555 §2.5.1).
+   * <p>
+   * Kind is {@code birth}, {@code wedding}, or {@code death} respectively. A
+   * TIMESTAMP value becomes {@link Timestamp} (RFC 9555 §2.2.2); a complete
+   * DATE or DATE-AND-OR-TIME becomes {@link PartialDate}. {@code vCardName}
+   * preserves the source property (RFC 9555 §2.15.3).
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    BDAY, ANNIVERSARY, or DEATHDATE property
+   */
   private void convertAnniversary(Card card, VCardProperty p) {
     Anniversary a = new Anniversary();
     if ("BDAY".equals(p.nameUpper())) {
@@ -433,6 +658,17 @@ public class Rfc9555CardConverter implements CardConverter {
     card.putAnniversary(idOf(p), a);
   }
 
+  /**
+   * Convert RELATED to a {@link Relation} in {@code relatedTo} (RFC 9555
+   * §2.9.5).
+   * <p>
+   * The property value is the map key; TYPE values become keys of
+   * {@code relation}. When the value is absent, the generated property Id is
+   * used as the key.
+   *
+   * @param card destination Card; never {@code null}
+   * @param p    RELATED property
+   */
   private void convertRelated(Card card, VCardProperty p) {
     Relation r = new Relation();
     for (String t : typesOf(p)) {
@@ -442,6 +678,18 @@ public class Rfc9555CardConverter implements CardConverter {
     card.putRelatedTo(key, r);
   }
 
+  /**
+   * Write FN and N from {@link Card#getName()} (RFC 9555 §3.1, reverse of
+   * §2.5.2 and §2.5.5).
+   * <p>
+   * FN is mandatory in vCard. If {@code name} is absent, FN is the empty value
+   * with DERIVED=TRUE. If {@code full} is set, that value is FN. Otherwise FN
+   * is {@link Name#displayName()} with DERIVED=TRUE. N is emitted only when
+   * components are present, as a 7-component structured value (RFC 9554).
+   *
+   * @param v    destination vCard; never {@code null}
+   * @param card source Card; never {@code null}
+   */
   private void writeName(VCard v, Card card) {
     Name name = card.getName();
     if (name == null) {
@@ -475,6 +723,13 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Write each {@code emails} entry as EMAIL with PROP-ID (RFC 9555 §2.7.1,
+   * reverse; §3.1 requires PROP-ID = map key).
+   *
+   * @param v    destination vCard; never {@code null}
+   * @param card source Card; {@link Card#getEmails()} is never {@code null}
+   */
   private void writeEmails(VCard v, Card card) {
     for (Map.Entry<String, EmailAddress> e : card.getEmails().entrySet()) {
       EmailAddress a = e.getValue();
@@ -485,6 +740,16 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Write each {@code phones} entry as TEL with PROP-ID (RFC 9555 §2.7.6,
+   * reverse; §3.1).
+   * <p>
+   * Phone {@code features} become TYPE parameters. Contexts and pref are
+   * written by {@link #writePrefContexts}.
+   *
+   * @param v    destination vCard; never {@code null}
+   * @param card source Card; {@link Card#getPhones()} is never {@code null}
+   */
   private void writePhones(VCard v, Card card) {
     for (Map.Entry<String, Phone> e : card.getPhones().entrySet()) {
       Phone ph = e.getValue();
@@ -498,6 +763,18 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Write each {@code addresses} entry as ADR with PROP-ID (RFC 9555 §2.6.1,
+   * reverse; §3.1).
+   * <p>
+   * The structured value always has 18 components (RFC 9554), including empty
+   * slots. {@link #adrIndex(String)} places RFC 9554 kinds at positions 7–17;
+   * {@code apartment} and {@code name} use the new-component indexes (8 and
+   * 11), not the RFC 6350 extended/street slots.
+   *
+   * @param v    destination vCard; never {@code null}
+   * @param card source Card; {@link Card#getAddresses()} is never {@code null}
+   */
   private void writeAddresses(VCard v, Card card) {
     for (Map.Entry<String, Address> e : card.getAddresses().entrySet()) {
       Address a = e.getValue();
@@ -521,6 +798,16 @@ public class Rfc9555CardConverter implements CardConverter {
   }
   // ADR has 18 components (RFC 9554)
 
+  /**
+   * Write each {@code organizations} entry as ORG with PROP-ID (RFC 9555
+   * §2.9.4, reverse; §3.1).
+   * <p>
+   * The first structured component is the organization name (empty string when
+   * unset); each {@link OrgUnit} is a further component.
+   *
+   * @param v    destination vCard; never {@code null}
+   * @param card source Card; {@link Card#getOrganizations()} is never {@code null}
+   */
   private void writeOrgs(VCard v, Card card) {
     for (Map.Entry<String, Organization> e : card.getOrganizations().entrySet()) {
       Organization o = e.getValue();
@@ -541,6 +828,15 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Write each {@code titles} entry as TITLE or ROLE with PROP-ID (RFC 9555
+   * §2.9.6, reverse; §3.1).
+   * <p>
+   * Kind {@code role} selects ROLE; any other kind selects TITLE.
+   *
+   * @param v    destination vCard; never {@code null}
+   * @param card source Card; {@link Card#getTitles()} is never {@code null}
+   */
   private void writeTitles(VCard v, Card card) {
     for (Map.Entry<String, Title> e : card.getTitles().entrySet()) {
       Title t = e.getValue();
@@ -551,6 +847,13 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Write each {@code nicknames} entry as NICKNAME with PROP-ID (RFC 9555
+   * §2.5.6, reverse; §3.1).
+   *
+   * @param v    destination vCard; never {@code null}
+   * @param card source Card; {@link Card#getNicknames()} is never {@code null}
+   */
   private void writeNicknames(VCard v, Card card) {
     for (Map.Entry<String, Nickname> e : card.getNicknames().entrySet()) {
       VCardProperty p = new VCardProperty("NICKNAME", e.getValue().getName());
@@ -559,6 +862,13 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Write each {@code notes} entry as NOTE with PROP-ID (RFC 9555 §2.11.4,
+   * reverse; §3.1).
+   *
+   * @param v    destination vCard; never {@code null}
+   * @param card source Card; {@link Card#getNotes()} is never {@code null}
+   */
   private void writeNotes(VCard v, Card card) {
     for (Map.Entry<String, Note> e : card.getNotes().entrySet()) {
       VCardProperty p = new VCardProperty("NOTE", e.getValue().getNote());
@@ -567,6 +877,16 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Write {@code keywords} as one CATEGORIES property (RFC 9555 §2.11.1,
+   * reverse).
+   * <p>
+   * Map keys become the comma-separated CATEGORIES values. An empty map emits
+   * nothing. CATEGORIES is not Id-keyed, so PROP-ID is not set.
+   *
+   * @param v    destination vCard; never {@code null}
+   * @param card source Card; {@link Card#getKeywords()} is never {@code null}
+   */
   private void writeKeywords(VCard v, Card card) {
     if (card.getKeywords().isEmpty()) {
       return;
@@ -577,6 +897,14 @@ public class Rfc9555CardConverter implements CardConverter {
     v.addProperty(p);
   }
 
+  /**
+   * Write each {@code relatedTo} entry as RELATED (RFC 9555 §2.9.5, reverse).
+   * <p>
+   * The map key is the RELATED value; relation tokens become TYPE parameters.
+   *
+   * @param v    destination vCard; never {@code null}
+   * @param card source Card; {@link Card#getRelatedTo()} is never {@code null}
+   */
   private void writeRelated(VCard v, Card card) {
     for (Map.Entry<String, Relation> e : card.getRelatedTo().entrySet()) {
       VCardProperty p = new VCardProperty("RELATED", e.getKey());
@@ -589,6 +917,17 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Write each {@code onlineServices} entry as IMPP or SOCIALPROFILE with
+   * PROP-ID (RFC 9555 §2.7.2, §2.7.5, reverse; §3.1).
+   * <p>
+   * {@code vCardName} selects the property name; IMPP is the default. SERVICE
+   * and USERNAME parameters are written when set. The value prefers
+   * {@code uri}, then {@code user}.
+   *
+   * @param v    destination vCard; never {@code null}
+   * @param card source Card; {@link Card#getOnlineServices()} is never {@code null}
+   */
   private void writeOnline(VCard v, Card card) {
     for (Map.Entry<String, OnlineService> e : card.getOnlineServices().entrySet()) {
       OnlineService s = e.getValue();
@@ -605,6 +944,17 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Write {@code media} as PHOTO, SOUND, or LOGO and {@code links} as URL
+   * (RFC 9555 §2.5.7, §2.11.7, §2.9.2, §2.11.9, reverse; §3.1).
+   * <p>
+   * Media kind {@code photo} selects PHOTO, {@code sound} selects SOUND, and
+   * any other kind selects LOGO. Each property is URI-typed and carries
+   * PROP-ID.
+   *
+   * @param v    destination vCard; never {@code null}
+   * @param card source Card; media and links maps are never {@code null}
+   */
   private void writeMedia(VCard v, Card card) {
     for (Map.Entry<String, Media> e : card.getMedia().entrySet()) {
       Media m = e.getValue();
@@ -623,6 +973,18 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Write each {@code anniversaries} entry as BDAY, DEATHDATE, or ANNIVERSARY
+   * with PROP-ID (RFC 9555 §2.5.1, reverse; §3.1).
+   * <p>
+   * Kind {@code birth} selects BDAY, {@code death} selects DEATHDATE, and any
+   * other kind selects ANNIVERSARY. A {@link Timestamp} becomes TIMESTAMP; a
+   * complete {@link PartialDate} becomes DATE; an incomplete PartialDate
+   * becomes DATE-AND-OR-TIME (RFC 9555 §2.2.2).
+   *
+   * @param v    destination vCard; never {@code null}
+   * @param card source Card; {@link Card#getAnniversaries()} is never {@code null}
+   */
   private void writeAnniversaries(VCard v, Card card) {
     for (Map.Entry<String, Anniversary> e : card.getAnniversaries().entrySet()) {
       Anniversary a = e.getValue();
@@ -649,11 +1011,30 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Choose the JSContact Id for a converted property (RFC 9555 §2.1.2,
+   * §2.3.18).
+   * <p>
+   * PROP-ID is used when present. Otherwise {@link IdUtility#nextId()}
+   * supplies a valid RFC 9553 Id (non-empty, no {@code /}).
+   *
+   * @param p source property; never {@code null}
+   * @return PROP-ID parameter value, or a generated Id; never {@code null}
+   */
   private static String idOf(VCardProperty p) {
     String id = p.parameter("PROP-ID");
     return id != null ? id : IdUtility.nextId();
   }
 
+  /**
+   * Collect all TYPE parameter values from a property (RFC 9555 §2.3.22).
+   * <p>
+   * Multiple TYPE parameters and multi-valued TYPE are flattened into one
+   * list, preserving order.
+   *
+   * @param p source property; never {@code null}
+   * @return TYPE values; never {@code null}, possibly empty
+   */
   private static List<String> typesOf(VCardProperty p) {
     List<String> types = new ArrayList<>();
     for (VCardParameter param : p.getParameters()) {
@@ -664,6 +1045,20 @@ public class Rfc9555CardConverter implements CardConverter {
     return types;
   }
 
+  /**
+   * Apply PREF and context TYPE parameters to a JSContact object (RFC 9555
+   * §2.3.17, §2.3.22).
+   * <p>
+   * PREF parses as an integer and is ignored when non-numeric. TYPE
+   * {@code home} becomes context {@code private}; {@code work} and
+   * {@code private} are stored as-is. Other TYPE values are not contexts.
+   *
+   * @param pref     setter for the JSContact {@code pref} member; never
+   *                 {@code null}
+   * @param contexts destination contexts map; never {@code null}, mutated in
+   *                 place
+   * @param p        source vCard property; never {@code null}
+   */
   private static void applyPrefContexts(java.util.function.Consumer<Integer> pref,
       Map<String, Boolean> contexts, VCardProperty p) {
     String pr = p.parameter("PREF");
@@ -685,6 +1080,17 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Write {@code pref} as PREF and contexts as TYPE (RFC 9555 §2.3.17,
+   * §2.3.22, reverse).
+   * <p>
+   * Context {@code private} is written as TYPE=home. Other context keys are
+   * written unchanged.
+   *
+   * @param p        destination vCard property; never {@code null}
+   * @param pref     preference 1–100, or {@code null} to omit PREF
+   * @param contexts JSContact contexts; {@code null} skips TYPE
+   */
   private static void writePrefContexts(VCardProperty p, Integer pref, Map<String, Boolean> contexts) {
     if (pref != null) {
       p.addParameter("PREF", String.valueOf(pref));
@@ -698,6 +1104,20 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Copy unmapped vCard parameters onto {@code vCardParams} (RFC 9555
+   * §2.15.2).
+   * <p>
+   * TYPE, PREF, VALUE, PROP-ID, PID, and ALTID are skipped because they have
+   * dedicated conversions (RFC 9555 §§2.3.16–2.3.18, §2.3.22, §2.3.25,
+   * §2.3.1). A single-valued parameter is stored as a string; a multi-valued
+   * parameter is stored as a {@link List}. Names are lowercased to match the
+   * jCard parameter object (RFC 7095 §3.4).
+   *
+   * @param target destination {@code vCardParams} map; never {@code null},
+   *               mutated in place
+   * @param p      source property; never {@code null}
+   */
   private static void copyUnknownParams(Map<String, Object> target, VCardProperty p) {
     for (VCardParameter param : p.getParameters()) {
       String n = param.getName();
@@ -717,6 +1137,16 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Read a TIMESTAMP as {@link Instant} (RFC 9555 §2.2.2).
+   * <p>
+   * Prefers {@link VCardProperty#getTimestampValue()}. Otherwise parses
+   * {@link VCardProperty#textValue()} as ISO-8601; parse failure yields
+   * {@code null}.
+   *
+   * @param p CREATED, REV, or other TIMESTAMP property; never {@code null}
+   * @return the instant, or {@code null} when absent or unparsable
+   */
   private static Instant timestampOf(VCardProperty p) {
     if (p.getTimestampValue() != null) {
       return p.getTimestampValue();
@@ -731,6 +1161,19 @@ public class Rfc9555CardConverter implements CardConverter {
     return null;
   }
 
+  /**
+   * Encode a vCard property as a {@link JCardProp} for {@code vCardProps}
+   * (RFC 9555 §2.15.1; jCard array in RFC 7095 §3.3).
+   * <p>
+   * The group becomes a {@code group} parameter (RFC 7095 §3.3.1.2).
+   * Parameters keep lowercase names. Structured values are stored as nested
+   * lists; otherwise the text value is used. A missing value type is
+   * {@code unknown} (RFC 7095 §3.4.1).
+   *
+   * @param p source property; never {@code null}
+   * @return a JCardProp; never {@code null}. Name is lowercase, empty string
+   *         if the source name is {@code null}
+   */
   private static JCardProp toJCardProp(VCardProperty p) {
     Map<String, Object> params = new LinkedHashMap<>();
     if (p.getGroup() != null) {
@@ -755,6 +1198,18 @@ public class Rfc9555CardConverter implements CardConverter {
         params, type, value);
   }
 
+  /**
+   * Reconstruct a {@link VCardProperty} from a {@code vCardProps}
+   * {@link JCardProp} (RFC 9555 §2.15.1 reverse; RFC 7095 §3.3 / §4).
+   * <p>
+   * The {@code group} parameter becomes the property group, not a vCard
+   * parameter (RFC 7095 §3.3.1.2). Other parameters and text values are
+   * copied onto the AST. This is the reverse of {@link #toJCardProp}, not
+   * JSPROP (RFC 9555 §3.2.1).
+   *
+   * @param jp source jCard property from {@code vCardProps}; never {@code null}
+   * @return a VCardProperty; never {@code null}
+   */
   private static VCardProperty fromJCardProp(JCardProp jp) {
     VCardProperty p = new VCardProperty();
     p.setName(jp.getName());
@@ -787,6 +1242,14 @@ public class Rfc9555CardConverter implements CardConverter {
     return p;
   }
 
+  /**
+   * Map a JSContact NameComponent kind to an N structured-value index (RFC
+   * 9555 §2.5.5 Table 1).
+   *
+   * @param kind RFC 9553 kind token, or {@code null}
+   * @return index in {@code 0..6}, or {@code -1} when {@code kind} is unknown
+   *         or {@code null}
+   */
   private static int nIndex(String kind) {
     if (kind == null) {
       return -1;
@@ -811,6 +1274,19 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Map a JSContact AddressComponent kind to an ADR structured-value index
+   * (RFC 9555 §2.6.1 Table 2; RFC 9554 18-component ADR).
+   * <p>
+   * {@code apartment} maps to index 8 (RFC 9554 apartment), not the RFC 6350
+   * extended-address slot. {@code name} maps to index 11 (RFC 9554 street
+   * name), not the RFC 6350 street-address slot. Unknown kinds return
+   * {@code -1}.
+   *
+   * @param kind RFC 9553 kind token, or {@code null}
+   * @return index in {@code 0..17}, or {@code -1} when {@code kind} is unknown
+   *         or {@code null}
+   */
   private static int adrIndex(String kind) {
     if (kind == null) {
       return -1;
@@ -853,6 +1329,17 @@ public class Rfc9555CardConverter implements CardConverter {
     }
   }
 
+  /**
+   * Allocate an empty structured value with {@code n} components, each an
+   * empty list.
+   * <p>
+   * Used for N (7 components, RFC 9554) and ADR (18 components, RFC 9554).
+   * Empty slots must still be present so the jCard/vCard structured array
+   * keeps positional meaning (RFC 7095 §3.3.1.3).
+   *
+   * @param n component count; must be {@code >= 0}
+   * @return a mutable list of {@code n} mutable empty lists; never {@code null}
+   */
   private static List<List<String>> emptyStructured(int n) {
     List<List<String>> s = new ArrayList<>();
     for (int i = 0; i < n; i++) {
@@ -862,7 +1349,18 @@ public class Rfc9555CardConverter implements CardConverter {
   }
 
   /**
-   * Canonical seed for a missing UID: property names and values in order.
+   * Canonical seed for a missing UID: property group, name, and text value in
+   * document order (RFC 9555 §2.1.1).
+   * <p>
+   * The same vCard therefore yields the same generated uid.
+   * {@link IdUtility#uidFromSeed(String)} hashes this string as UUIDv5; this
+   * method does not hash. BEGIN/END/VERSION lines that happen to be on the AST
+   * are included if present.
+   *
+   * @param vCard source AST; never {@code null}. Callers must not pass
+   *              {@code null}
+   * @return a newline-separated canonical walk; never {@code null}, possibly
+   *         empty
    */
   static String canonicalSeed(VCard vCard) {
     StringBuilder sb = new StringBuilder();

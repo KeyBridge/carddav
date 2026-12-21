@@ -19,13 +19,28 @@ import org.ietf.rfc.carddav.AddressBook;
 import org.ietf.rfc.jscontact.util.JsContactJsonb;
 
 /**
- * Read an AddressBook JSON document.
+ * Reads an {@link AddressBook} JSON document wrapping nested JSContact Cards.
+ * <p>
+ * This is JSON-B I/O of the in-memory collection type, not CardDAV HTTP, not
+ * a REPORT, and not a bare Card array. Nested {@link org.ietf.rfc.jscontact.Card}
+ * values use the same {@link JsContactJsonb} configuration as standalone
+ * JSContact (UTCDateTime, Locale, JCardProp adapters). Href, etag, and
+ * description are ordinary JSON fields on this library's types; they are not
+ * WebDAV properties.
  *
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */
 public class AddressBookReader {
 
+  /**
+   * Parse an AddressBook JSON document.
+   * <p>
+   * JSON-B parse failures propagate as runtime exceptions from the provider.
+   *
+   * @param json complete JSON document; never {@code null}
+   * @return the collection; never {@code null} on success
+   */
   public AddressBook read(String json) {
     return JsContactJsonb.jsonb().fromJson(json, AddressBook.class);
   }

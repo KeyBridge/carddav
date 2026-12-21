@@ -30,13 +30,33 @@ import java.util.Map;
 import org.ietf.rfc.jscontact.JCardProp;
 
 /**
- * RFC 7095 property array: [name, params, type, ...values].
- *
+ * JSON-B adapter for one RFC 9555 Section 2.15.1 JCardProp as a RFC 7095 Section 3.3 property
+ * array.
+ * <p>
+ * RFC 9555 stores unmapped vCard properties on Card {@code vCardProps} as {@code JCardProp[]}.
+ * Each JCardProp is a jCard-encoded vCard property: JSON array
+ * {@code [name, params, type, ...values]}. In memory that array is {@link JCardProp}
+ * (name, parameters map, value type, value list). Parameters are a JSON object whose values
+ * are String or String[] (RFC 9555 Section 2.15.2 shape, also used here for the params slot).
+ * <p>
+ * A {@code null} name serializes as {@code ""}. A {@code null} value type serializes as
+ * {@code "unknown"} (jCard's type when the vCard VALUE is not a known token). An empty or
+ * {@code null} JSON array deserializes to {@code null}.
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */
 public class JsonbJCardPropAdapter implements JsonbAdapter<JCardProp, JsonArray> {
 
+  /**
+   * {@inheritDoc}
+   * <p>
+   * Writes {@code [name, params, type, ...values]}. {@code null} becomes JSON {@code null}.
+   * Missing name becomes {@code ""}; missing value type becomes {@code "unknown"}; missing
+   * parameters become an empty JSON object. Each subsequent value is a JSON string, nested
+   * array, or JSON {@code null}.
+   * @param obj property to encode; {@code null} is encoded as JSON {@code null}
+   * @return jCard property array, or {@code null} when {@code obj} is {@code null}
+   */
   @Override
   public JsonArray adaptToJson(JCardProp obj) {
     if (obj == null) {
@@ -52,6 +72,16 @@ public class JsonbJCardPropAdapter implements JsonbAdapter<JCardProp, JsonArray>
     return builder.build();
   }
 
+  /**
+   * {@inheritDoc}
+   * <p>
+   * Reads {@code [name, params, type, ...values]}. Index 0 is the property name; index 1 is
+   * the parameters object when present and a JSON object; index 2 is the jCard value type;
+   * index 3 and later are values (string, array, object, or JSON {@code null}). A {@code null}
+   * or empty array becomes {@code null}.
+   * @param array jCard property array; {@code null} or empty yields {@code null}
+   * @return populated {@link JCardProp}, or {@code null} when {@code array} is {@code null} or empty
+   */
   @Override
   public JCardProp adaptFromJson(JsonArray array) {
     if (array == null || array.isEmpty()) {
@@ -73,6 +103,11 @@ public class JsonbJCardPropAdapter implements JsonbAdapter<JCardProp, JsonArray>
     return prop;
   }
 
+  /**
+   * Encodes the jCard parameters object (RFC 7095 Section 3.3 second array slot).
+   * @param params vCard parameters; {@code null} becomes an empty JSON object
+   * @return JSON object; never {@code null}
+   */
   private static JsonObject paramsToJson(Map<String, Object> params) {
     JsonObjectBuilder builder = Json.createObjectBuilder();
     if (params == null) {
@@ -93,6 +128,11 @@ public class JsonbJCardPropAdapter implements JsonbAdapter<JCardProp, JsonArray>
     return builder.build();
   }
 
+  /**
+   * Decodes a jCard parameters object into a map that preserves JSON member order.
+   * @param obj JSON parameters object; required, not {@code null}
+   * @return new map; never {@code null}, empty when {@code obj} has no members
+   */
   private static Map<String, Object> jsonToParams(JsonObject obj) {
     Map<String, Object> map = new LinkedHashMap<>();
     for (String key : obj.keySet()) {
@@ -101,6 +141,11 @@ public class JsonbJCardPropAdapter implements JsonbAdapter<JCardProp, JsonArray>
     return map;
   }
 
+  /**
+   * Appends one jCard value: JSON {@code null}, nested array, or {@code String.valueOf} token.
+   * @param builder destination array; required, not {@code null}
+   * @param value property value; {@code null}, {@link List}, or other scalar
+   */
   private static void addValue(JsonArrayBuilder builder, Object value) {
     if (value == null) {
       builder.addNull();
@@ -115,6 +160,14 @@ public class JsonbJCardPropAdapter implements JsonbAdapter<JCardProp, JsonArray>
     }
   }
 
+  /**
+   * Converts a JSON-P value to the Java form stored on {@link JCardProp}.
+   * JSON {@code null} becomes {@code null}; strings stay strings; arrays become
+   * {@link List}; objects become parameter maps; numbers and booleans become
+   * {@code JsonValue.toString()}.
+   * @param value JSON-P node; {@code null} or JSON null become {@code null}
+   * @return Java {@link String}, {@link List}, {@link Map}, or stringified scalar; may be {@code null}
+   */
   private static Object jsonToJava(JsonValue value) {
     if (value == null || value.getValueType() == JsonValue.ValueType.NULL) {
       return null;

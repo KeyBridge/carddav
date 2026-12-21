@@ -29,13 +29,29 @@ import org.ietf.rfc.vcard.VCardProperty;
 import org.ietf.rfc.vcard.type.VCardValueType;
 
 /**
- * Read vCard 4 text. v2.1/v3 quoted-printable is not supported.
- *
+ * Public reader for RFC 6350 vCard 4 text.
+ * <p>
+ * Unfolds physical lines (Section 3.2), parses each content line (Section 3.3),
+ * applies RFC 6868 parameter decoding, and types values from the VALUE
+ * parameter or {@link VCardValueType#defaultFor(String)} (Section 5.2).
+ * BEGIN, END, and VERSION are syntactic (Sections 6.1.1, 6.1.2, 6.7.9) and
+ * are not stored on {@link VCard}. vCard 2.1/3 quoted-printable is not
+ * supported. Charset is UTF-8 (Section 3.1).
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */
 public class VCardReader {
 
+  /**
+   * Parses one vCard 4 text entity into a {@link VCard}.
+   * <p>
+   * {@code null} or empty input yields an empty card, not {@code null}. Line
+   * endings are normalized to LF before unfolding so CRLF, CR, and LF files
+   * all parse. Lines without a colon, and BEGIN/END/VERSION, are skipped.
+   * @param text RFC 6350 text; {@code null} or empty yields an empty
+   *             {@link VCard}
+   * @return parsed card; never {@code null}
+   */
   public VCard read(String text) {
     if (text == null || text.isEmpty()) {
       return new VCard();
@@ -52,6 +68,7 @@ public class VCardReader {
         continue;
       }
       String n = p.nameUpper();
+      // RFC 6350 §3.3: BEGIN/END/VERSION are not contentline properties
       if ("BEGIN".equals(n) || "END".equals(n) || "VERSION".equals(n)) {
         continue;
       }
@@ -60,6 +77,18 @@ public class VCardReader {
     return card;
   }
 
+  /**
+   * Parses one unfolded content line into a property (RFC 6350 Section 3.3).
+   * <p>
+   * Splits on the first colon that is not inside DQUOTE. The name may include
+   * a group prefix ({@code group.name}). Parameters are {@code ;}-separated
+   * and RFC 6868-decoded. VALUE comes from the VALUE parameter or
+   * {@link VCardValueType#defaultFor(String)}.
+   * @param line unfolded content line without a trailing CRLF; must not be
+   *             {@code null}
+   * @return the property, or {@code null} when the line has no unquoted colon
+   *         or an empty name part
+   */
   static VCardProperty parseLine(String line) {
     int colon = indexOfUnquoted(line, ':');
     if (colon < 0) {
@@ -92,6 +121,20 @@ public class VCardReader {
     return p;
   }
 
+  /**
+   * Fills the property value slots from the raw right-hand side (RFC 6350
+   * Sections 3.4 and 4).
+   * <p>
+   * N, ADR, ORG, GENDER, and CLIENTPIDMAP are structured ({@code ';'}
+   * components, {@code ','} lists). TIMESTAMP and DATE promote to
+   * {@link Instant} / {@link LocalDate} when complete; DATE-AND-OR-TIME that
+   * is a complete date becomes {@link LocalDate}, otherwise
+   * {@link DateAndOrTime}. Other types become unescaped TEXT lists.
+   * @param p         property to fill; must not be {@code null}
+   * @param raw       escaped right-hand side after the colon; must not be
+   *                  {@code null}
+   * @param valueType VALUE token, already defaulted; may be {@code null}
+   */
   private static void applyValue(VCardProperty p, String raw, String valueType) {
     String name = p.nameUpper();
     boolean structured = "N".equals(name) || "ADR".equals(name) || "ORG".equals(name)
@@ -144,6 +187,15 @@ public class VCardReader {
     p.setTextValues(decoded);
   }
 
+  /**
+   * Parses a complete TIMESTAMP (RFC 6350 Section 4.3.5) to {@link Instant}.
+   * <p>
+   * Accepts basic format {@code yyyymmddThhmmssZ} by inserting RFC 3339
+   * separators, then {@link Instant#parse(CharSequence)}. Parse failure
+   * returns {@code null} so the caller can fall through to TEXT.
+   * @param raw timestamp text; must not be {@code null}
+   * @return instant, or {@code null} if the value is not a complete timestamp
+   */
   private static Instant parseTimestamp(String raw) {
     try {
       String s = raw.trim();
@@ -157,6 +209,15 @@ public class VCardReader {
     }
   }
 
+  /**
+   * Parses a complete DATE (RFC 6350 Section 4.3.1 basic format {@code yyyymmdd},
+   * or ISO-8601 extended {@code yyyy-MM-dd}).
+   * <p>
+   * Truncated and reduced-accuracy dates are not accepted here; those belong
+   * on {@link DateAndOrTime}. Parse failure returns {@code null}.
+   * @param raw date text; must not be {@code null}
+   * @return date, or {@code null} if the value is not a complete calendar date
+   */
   private static LocalDate parseDate(String raw) {
     try {
       String s = raw.trim();
@@ -169,6 +230,18 @@ public class VCardReader {
     }
   }
 
+  /**
+   * Parses a DATE-AND-OR-TIME (RFC 6350 Section 4.3.4) into a structured
+   * {@link DateAndOrTime}.
+   * <p>
+   * Recognized forms: {@code yyyymmdd}, {@code yyyy-MM-dd}, truncated
+   * {@code --mmdd}, and year-only {@code yyyy}. TIME-only ({@code T…}) and
+   * other truncated forms ({@code ---dd}, {@code yyyy-mm}) are not filled;
+   * the returned object then has a {@code null} year. Number-format errors
+   * return the partially filled instance.
+   * @param raw date-and-or-time text; must not be {@code null}
+   * @return structured value; never {@code null}
+   */
   private static DateAndOrTime parseDateAndOrTime(String raw) {
     DateAndOrTime d = new DateAndOrTime();
     String s = raw.trim();
@@ -201,6 +274,16 @@ public class VCardReader {
     return d;
   }
 
+  /**
+   * Parses one {@code name=value,value} parameter spec onto the property
+   * (RFC 6350 Section 5; RFC 6868 unescape).
+   * <p>
+   * A spec with no {@code =} is stored as a nameless-value parameter (name
+   * only). Quoted values have their surrounding DQUOTE stripped after split.
+   * @param p    property to receive the parameter; must not be {@code null}
+   * @param spec one {@code ;}-separated parameter fragment; must not be
+   *             {@code null}
+   */
   private static void parseParam(VCardProperty p, String spec) {
     int eq = spec.indexOf('=');
     VCardParameter param = new VCardParameter();
@@ -217,6 +300,12 @@ public class VCardReader {
     p.addParameter(param);
   }
 
+  /**
+   * Splits a parameter value list on unquoted COMMA (RFC 6350 Section 5).
+   * @param rest text after {@code =}; must not be {@code null}
+   * @return value fragments including quotes; never {@code null}, always at
+   *         least one element
+   */
   private static List<String> splitParamValues(String rest) {
     List<String> out = new ArrayList<>();
     StringBuilder cur = new StringBuilder();
@@ -237,6 +326,12 @@ public class VCardReader {
     return out;
   }
 
+  /**
+   * Removes a surrounding DQUOTE pair used as the RFC 6350 Section 5 quoted
+   * {@code param-value} delimiter.
+   * @param v raw fragment; must not be {@code null}
+   * @return inner text when quoted, otherwise {@code v} unchanged
+   */
   private static String stripQuotes(String v) {
     if (v.length() >= 2 && v.charAt(0) == '"' && v.charAt(v.length() - 1) == '"') {
       return v.substring(1, v.length() - 1);
@@ -244,6 +339,13 @@ public class VCardReader {
     return v;
   }
 
+  /**
+   * Splits the left-hand side of a content line on unquoted SEMICOLON
+   * (RFC 6350 Section 3.3: {@code name *(";" param)}).
+   * @param meta text before the colon; must not be {@code null}
+   * @return name then parameters; never {@code null}, always at least one
+   *         element
+   */
   private static List<String> splitParams(String meta) {
     List<String> parts = new ArrayList<>();
     StringBuilder cur = new StringBuilder();
@@ -264,6 +366,17 @@ public class VCardReader {
     return parts;
   }
 
+  /**
+   * Index of {@code ch} not inside DQUOTE, or {@code -1} if none.
+   * <p>
+   * Used to find the content-line colon that separates parameters from the
+   * value (RFC 6350 Section 3.3); a colon inside a quoted parameter value is
+   * not that separator (Section 5).
+   * @param s  line to scan; must not be {@code null}
+   * @param ch character to find, typically {@code ':'}
+   * @return char index, or {@code -1} when {@code ch} occurs only inside quotes
+   *         or not at all
+   */
   private static int indexOfUnquoted(String s, char ch) {
     boolean quoted = false;
     for (int i = 0; i < s.length(); i++) {

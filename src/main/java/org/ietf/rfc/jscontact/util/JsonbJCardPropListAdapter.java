@@ -24,15 +24,33 @@ import java.util.List;
 import org.ietf.rfc.jscontact.JCardProp;
 
 /**
- * List of RFC 7095 property arrays for {@code vCardProps}.
- *
+ * JSON-B adapter for RFC 9555 Section 2.15.1 {@code vCardProps}: a JSON array of JCardProp
+ * values.
+ * <p>
+ * Card {@code vCardProps} is optional {@code JCardProp[]} on the wire — a JSON array whose
+ * elements are RFC 7095 Section 3.3 property arrays. In memory that is a {@link List} of
+ * {@link JCardProp}.
+ * Each element is delegated to {@link JsonbJCardPropAdapter}. A {@code null} or empty list
+ * serializes as JSON {@code null} (omitted when the shared config drops nulls). A {@code null}
+ * JSON array deserializes to an empty list, never {@code null}.
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */
 public class JsonbJCardPropListAdapter implements JsonbAdapter<List<JCardProp>, JsonArray> {
 
+  /**
+   * Per-element RFC 7095 property-array adapter used for each {@code vCardProps} entry.
+   */
   private final JsonbJCardPropAdapter item = new JsonbJCardPropAdapter();
 
+  /**
+   * {@inheritDoc}
+   * <p>
+   * Writes a JSON array of jCard property arrays. {@code null} or empty becomes JSON
+   * {@code null} so an unset {@code vCardProps} stays off the Card.
+   * @param obj {@code vCardProps} list; {@code null} or empty yields JSON {@code null}
+   * @return JSON array of property arrays, or {@code null} when {@code obj} is {@code null} or empty
+   */
   @Override
   public JsonArray adaptToJson(List<JCardProp> obj) {
     if (obj == null || obj.isEmpty()) {
@@ -45,6 +63,14 @@ public class JsonbJCardPropListAdapter implements JsonbAdapter<List<JCardProp>, 
     return builder.build();
   }
 
+  /**
+   * {@inheritDoc}
+   * <p>
+   * Reads a JSON array of jCard property arrays into a new {@link ArrayList}. A {@code null}
+   * JSON array becomes an empty list, not {@code null}.
+   * @param array JSON array of JCardProp arrays; {@code null} yields an empty list
+   * @return mutable list of properties; never {@code null}
+   */
   @Override
   public List<JCardProp> adaptFromJson(JsonArray array) {
     List<JCardProp> list = new ArrayList<>();

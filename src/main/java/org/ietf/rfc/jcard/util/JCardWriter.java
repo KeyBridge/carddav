@@ -34,17 +34,42 @@ import org.ietf.rfc.vcard.VCardProperty;
 import org.ietf.rfc.vcard.type.VCardValueType;
 
 /**
- * Write a vCard AST as RFC 7095 jCard JSON.
+ * Writes a vCard {@link VCard} AST as RFC 7095 jCard JSON.
+ * <p>
+ * This is RFC 7095 Section 3 converting vCard to jCard, applied to the
+ * in-memory AST rather than unfolded vCard text. The writer does not own a
+ * contact model of its own. JSContact conversion, if needed, is
+ * {@link org.ietf.rfc.convert.CardConverter} before this write.
+ * <p>
+ * The document is {@code ["vcard", [ properties… ]]} (RFC 7095 §3.2). VERSION
+ * is always the first property and always {@code 4.0} (RFC 7095 §3.3.1.1).
+ * BEGIN, END, and VERSION entries on the AST are not written as properties
+ * (RFC 7095 §3.2, §3.3.1.1). Property names and value types are lowercase
+ * (RFC 7095 §3.3). The property group becomes a {@code group} parameter
+ * (RFC 7095 §3.3.1.2). VALUE is the third array element, not a parameter
+ * (RFC 7095 §3.4.1). Structured values are nested arrays (RFC 7095 §3.3.1.3).
+ * The JSON is pretty-printed.
  *
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */
 public class JCardWriter {
 
+  /**
+   * Serialize a {@link VCard} as a jCard JSON document (RFC 7095 §3).
+   * <p>
+   * A {@code null} card still yields {@code ["vcard", [["version", {}, "text",
+   * "4.0"]]]} so the document remains a valid jCard object with the mandatory
+   * VERSION (RFC 7095 §3.3.1.1).
+   *
+   * @param card source AST; {@code null} is treated as an empty property list
+   * @return pretty-printed jCard JSON; never {@code null}
+   */
   public String write(VCard card) {
     JsonArrayBuilder root = Json.createArrayBuilder();
     root.add("vcard");
     JsonArrayBuilder props = Json.createArrayBuilder();
+    // RFC 7095 §3.3.1.1: VERSION MUST be the first property
     props.add(propArray("version", VCardValueType.TEXT, "4.0"));
     if (card != null) {
       for (VCardProperty p : card.getProperties()) {
@@ -69,6 +94,17 @@ public class JCardWriter {
     return sw.toString();
   }
 
+  /**
+   * Build a four-element property array with empty parameters (RFC 7095
+   * §3.3).
+   * <p>
+   * Used for the synthetic VERSION property.
+   *
+   * @param name  lowercase property name; never {@code null}
+   * @param type  lowercase value type; never {@code null}
+   * @param value single TEXT value; never {@code null}
+   * @return a builder for {@code [name, {}, type, value]}
+   */
   private static JsonArrayBuilder propArray(String name, String type, String value) {
     JsonArrayBuilder b = Json.createArrayBuilder();
     b.add(name);
@@ -78,6 +114,21 @@ public class JCardWriter {
     return b;
   }
 
+  /**
+   * Encode one AST property as a jCard property array (RFC 7095 §3.3, §3.4,
+   * §3.3.1.2, §3.3.1.3).
+   * <p>
+   * The name is lowercased. Group is a {@code group} parameter. VALUE
+   * parameters are omitted (RFC 7095 §3.4.1); the type identifier is the
+   * third element, defaulting via {@link VCardValueType#defaultFor(String)}
+   * when the AST has no type. A single-valued structured component is a JSON
+   * string; a multi-valued component is a nested array. TIMESTAMP uses the
+   * RFC 9553 UTCDateTime adapter; DATE uses ISO-8601 local date. Multi-valued
+   * TEXT appends extra array elements (RFC 7095 §3.3).
+   *
+   * @param p source property with a non-null name; never {@code null}
+   * @return a builder for the property array
+   */
   private static JsonArrayBuilder toArray(VCardProperty p) {
     JsonArrayBuilder b = Json.createArrayBuilder();
     String name = p.getName().toLowerCase(Locale.ROOT);

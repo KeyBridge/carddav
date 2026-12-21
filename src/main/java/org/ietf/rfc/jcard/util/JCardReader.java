@@ -32,13 +32,37 @@ import org.ietf.rfc.vcard.VCardProperty;
 import org.ietf.rfc.vcard.type.VCardValueType;
 
 /**
- * Read RFC 7095 jCard JSON into a vCard AST.
+ * Reads RFC 7095 jCard JSON into the vCard {@link VCard} AST.
+ * <p>
+ * This is the reverse of {@link JCardWriter}: RFC 7095 Section 4 converting
+ * jCard into vCard, applied to the in-memory AST rather than vCard text. The
+ * reader does not own a contact model of its own. JSContact conversion, if
+ * needed, is {@link org.ietf.rfc.convert.CardConverter} after this parse.
+ * <p>
+ * The root JSON value is a jCard object: {@code ["vcard", [ properties… ]]}
+ * (RFC 7095 §3.2). Each property array is name, parameters object, type,
+ * then values (RFC 7095 §3.3). The {@code group} parameter becomes
+ * {@link VCardProperty#setGroup(String)} (RFC 7095 §3.3.1.2). Structured
+ * values become nested lists (RFC 7095 §3.3.1.3). VERSION is consumed and
+ * not stored on the AST (RFC 7095 §3.3.1.1); writers always emit VERSION
+ * {@code 4.0} as the first property.
  *
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */
 public class JCardReader {
 
+  /**
+   * Parse a jCard JSON document into a {@link VCard}.
+   * <p>
+   * The document must be a JSON array (RFC 7095 §3.2). Jakarta JSON-P
+   * exceptions propagate as runtime failures; this method does not wrap them.
+   *
+   * @param json complete jCard document; never {@code null}. A truncated or
+   *             non-array document yields an empty {@link VCard} after
+   *             {@link #readArray(JsonArray)}
+   * @return the AST; never {@code null}
+   */
   public VCard read(String json) {
     try (JsonReader reader = Json.createReader(new StringReader(json))) {
       JsonArray root = reader.readArray();
@@ -46,6 +70,18 @@ public class JCardReader {
     }
   }
 
+  /**
+   * Parse an already-decoded jCard array {@code ["vcard", [ properties… ]]}
+   * (RFC 7095 §3.2, §3.3).
+   * <p>
+   * A {@code null} root or an array shorter than two elements yields an empty
+   * {@link VCard}. Non-array property entries are skipped. VERSION properties
+   * are skipped so they do not appear on the AST (RFC 7095 §3.3.1.1).
+   *
+   * @param root jCard object array; {@code null} or too short yields an empty
+   *             VCard
+   * @return the AST; never {@code null}
+   */
   public VCard readArray(JsonArray root) {
     VCard card = new VCard();
     if (root == null || root.size() < 2) {
@@ -61,6 +97,7 @@ public class JCardReader {
         continue;
       }
       if ("version".equalsIgnoreCase(p.getName())) {
+        // RFC 7095 §3.3.1.1: VERSION is mandatory in jCard, not stored on the AST
         continue;
       }
       card.addProperty(p);
@@ -68,6 +105,22 @@ public class JCardReader {
     return card;
   }
 
+  /**
+   * Decode one property array into a {@link VCardProperty} (RFC 7095 §3.3,
+   * §3.4, §3.3.1.2, §3.3.1.3).
+   * <p>
+   * Element 0 is the name. Element 1 is the parameters object: {@code group}
+   * becomes the property group; other keys become {@link VCardParameter}
+   * entries, with JSON arrays as multi-valued parameters (RFC 7095 §3.4.2).
+   * Element 2 is the value type. Remaining elements are values: a nested array
+   * is a structured value; TIMESTAMP and DATE use {@link Instant} and
+   * {@link LocalDate}; otherwise values are TEXT (including extra elements for
+   * multi-valued properties, RFC 7095 §3.3).
+   *
+   * @param arr property array; never {@code null}
+   * @return the property, or {@code null} when the array has fewer than three
+   *         elements
+   */
   private static VCardProperty readProp(JsonArray arr) {
     if (arr.size() < 3) {
       return null;
@@ -127,6 +180,16 @@ public class JCardReader {
     return p;
   }
 
+  /**
+   * Coerce a JSON value to a Java string for vCard TEXT / parameter storage.
+   * <p>
+   * JSON null becomes the empty string (RFC 7095 §3.3.1.3 uses empty strings
+   * for missing structured components). JSON strings are unwrapped; other
+   * types use {@link JsonValue#toString()}.
+   *
+   * @param v JSON value; {@code null} or JSON null yields {@code ""}
+   * @return a string; never {@code null}
+   */
   private static String asString(JsonValue v) {
     if (v == null || v.getValueType() == JsonValue.ValueType.NULL) {
       return "";

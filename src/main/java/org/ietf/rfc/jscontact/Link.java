@@ -16,13 +16,27 @@
 package org.ietf.rfc.jscontact;
 
 /**
- * RFC 9553 Link resource.
+ * Link to a resource that does not fit any other use-case-specific resource
+ * property (RFC 9553 Section 2.6.3).
+ * <p>
+ * Has all properties of {@link AbstractResource} (RFC 9553 Section 1.4.4).
+ * {@code @type} MUST be {@code "Link"} if set, never {@code "Resource"}.
+ * {@code kind} is optional. Enumerated kind values:
+ * <ul>
+ *   <li>{@code contact} — a URI by which the entity may be contacted,
+ *       including web forms or other media that require user interaction</li>
+ * </ul>
+ * {@code uri} is mandatory on the wire. Stored on {@link Card#getLinks()} as
+ * {@code Id[Link]}.
  *
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */
 public class Link extends AbstractResource {
 
+  /**
+   * Default no-arg constructor. Sets {@code @type} to {@code "Link"}.
+   */
   public Link() {
     super("Link");
   }

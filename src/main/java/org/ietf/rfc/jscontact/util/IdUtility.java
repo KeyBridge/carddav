@@ -21,31 +21,53 @@ import java.security.NoSuchAlgorithmException;
 import java.util.UUID;
 
 /**
- * RFC 9553 Id values: URL-safe base64url alphabet without pad, 1..255 octets.
- *
+ * Helpers for RFC 9553 Section 1.4.1 Id values and RFC 9555 Section 2.1.1 Card uid synthesis.
+ * <p>
+ * An Id is a String of 1 to 255 octets drawn from the RFC 4648 Section 5 URL-and-filename-safe
+ * base64url alphabet excluding pad ({@code =}): ASCII {@code A-Za-z0-9}, hyphen ({@code -}),
+ * and underscore ({@code _}). JSContact uses Id keys on unordered maps (emails, phones, and
+ * the rest). Keys MUST be preserved across versions of the same Card. There is no uniqueness
+ * constraint across maps or Cards (Section 1.4.1). RFC 9555 Section 2.1.2 leaves identifier
+ * generation to the implementation so long as the result is a valid Id.
+ * <p>
+ * {@link #nextId()} allocates such a key (UUID text; hyphen is in the Id alphabet).
+ * {@link #uidFromSeed(String)} is a different contract: Card {@code uid} (RFC 9553
+ * Section 2.1.9) is a String, typically a {@code urn:uuid:} URN, not an Id map key. RFC 9555
+ * Section 2.1.1 requires a uid when converting a vCard that has none, and SHOULD keep that
+ * value stable across conversions of the same vCard.
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */
 public class IdUtility {
 
+  /**
+   * Not instantiable; Id and uid helpers are static.
+   */
   private IdUtility() {
   }
 
   /**
-   * Allocate a new Id for an add-to-map helper.
-   *
-   * @return UUID string (hyphens allowed in the Id alphabet)
+   * Allocates a new RFC 9553 Section 1.4.1 Id for an add-to-map helper.
+   * <p>
+   * The value is UUID version 4 text (36 octets, hyphens included). Hyphen is in the Id
+   * alphabet; the string contains no {@code /} and is within 1–255 octets. Callers that need a
+   * caller-supplied key should use the matching {@code put} helper instead.
+   * @return new Id string; never {@code null}
    */
   public static String nextId() {
     return UUID.randomUUID().toString();
   }
 
   /**
-   * Stable uid for a vCard that has no UID (RFC 9555 §2.1.1).
-   * UUIDv5-style SHA-1 of the canonical seed in the DNS namespace.
-   *
-   * @param seed canonical property walk of the vCard
-   * @return urn:uuid:...
+   * Stable Card {@code uid} for a vCard that has no UID (RFC 9555 Section 2.1.1).
+   * <p>
+   * RFC 9553 Section 2.1.9 makes {@code uid} mandatory and prefers a URN in the UUID namespace.
+   * This method returns {@code urn:uuid:} plus a RFC 4122 version-5 UUID: SHA-1 of the DNS
+   * namespace UUID and the UTF-8 {@code seed}. The same seed therefore yields the same uid.
+   * This is name-based (version 5), not the version-4 random uid RFC 9553 Section 2.1.9
+   * recommends for newly created Cards.
+   * @param seed canonical property walk of the vCard; required, not {@code null}
+   * @return {@code urn:uuid:} plus the version-5 UUID; never {@code null}
    */
   public static String uidFromSeed(String seed) {
     // SHA-1 of DNS namespace UUID + seed, RFC 4122 version 5
@@ -71,6 +93,11 @@ public class IdUtility {
     }
   }
 
+  /**
+   * RFC 4122 16-octet big-endian layout of a UUID, for SHA-1 input to {@link #uidFromSeed(String)}.
+   * @param uuid namespace or other UUID; required, not {@code null}
+   * @return 16-byte array, most-significant bits first; never {@code null}
+   */
   private static byte[] toBytes(UUID uuid) {
     byte[] out = new byte[16];
     long msb = uuid.getMostSignificantBits();

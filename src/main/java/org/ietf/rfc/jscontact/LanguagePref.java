@@ -22,52 +22,116 @@ import java.util.Objects;
 import jakarta.json.bind.annotation.JsonbTypeAdapter;
 import org.ietf.rfc.jscontact.util.JsonbLocaleAdapter;
 
-
 /**
- * RFC 9553 LanguagePref.
+ * Preferred language for contacting the entity associated with the Card
+ * (RFC 9553 Section 2.3.4).
+ * <p>
+ * {@code @type} MUST be {@code "LanguagePref"} if set. {@code language} is
+ * mandatory on the wire (RFC 5646 language tag, stored as {@link Locale}).
+ * {@code contexts} is Section 1.5.1. {@code pref} is Section 1.5.3 among
+ * languages of the same contexts (1–100, lower is more preferred). Stored on
+ * {@link Card#getPreferredLanguages()} as {@code Id[LanguagePref]}.
  *
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */
 public class LanguagePref extends AbstractJsContactObject {
 
+  /**
+   * Preferred language (RFC 9553 Section 2.3.4). Mandatory. RFC 5646 language
+   * tag stored as {@link Locale}; JSON-B uses {@code JsonbLocaleAdapter}.
+   */
   @JsonbTypeAdapter(JsonbLocaleAdapter.class)
   private Locale language;
+  /**
+   * Contexts in which to use the language (RFC 9553 Section 1.5.1). Optional.
+   */
   private Map<String, Boolean> contexts;
+  /**
+   * Preference among languages of the same contexts (RFC 9553 Section 1.5.3).
+   * Optional. UnsignedInt 1–100; lower is more preferred.
+   */
   private Integer pref;
 
+  /**
+   * Default no-arg constructor. Sets {@code @type} to {@code "LanguagePref"}.
+   */
   public LanguagePref() {
     super("LanguagePref");
   }
 
 
   //<editor-fold defaultstate="collapsed" desc="Accessors">
+  /**
+   * Returns the preferred language (RFC 9553 Section 2.3.4).
+   *
+   * @return RFC 5646 tag as {@link Locale}; {@code null} if not yet set
+   *         (invalid on the wire)
+   */
   public Locale getLanguage() {
     return language;
   }
 
+  /**
+   * Replaces the preferred language (RFC 9553 Section 2.3.4).
+   *
+   * @param language RFC 5646 tag as {@link Locale}; {@code null} clears the
+   *                 field (invalid on the wire)
+   */
   public void setLanguage(Locale language) {
     this.language = language;
   }
+  /**
+   * Returns language contexts (RFC 9553 Section 1.5.1).
+   *
+   * @return mutable map of context token to {@link Boolean#TRUE}; never null
+   */
   public Map<String, Boolean> getContexts() {
+    // empty not null — callers mutate
     if (contexts == null) {
       contexts = new LinkedHashMap<>();
     }
     return contexts;
   }
 
+  /**
+   * Replaces language contexts (RFC 9553 Section 1.5.1).
+   *
+   * @param contexts replacement map; {@code null} leaves the field null until
+   *                 the next getter allocates an empty map
+   */
   public void setContexts(Map<String, Boolean> contexts) {
     this.contexts = contexts;
   }
+  /**
+   * Returns preference among languages of the same contexts (RFC 9553 Section
+   * 1.5.3).
+   *
+   * @return UnsignedInt 1–100, lower more preferred; {@code null} means least
+   *         preferred
+   */
   public Integer getPref() {
     return pref;
   }
 
+  /**
+   * Replaces preference (RFC 9553 Section 1.5.3).
+   *
+   * @param pref UnsignedInt 1–100; {@code null} means least preferred
+   */
   public void setPref(Integer pref) {
     this.pref = pref;
   }
   //</editor-fold>
 
+  /**
+   * {@inheritDoc} Also compares {@code language}, {@code contexts}, and
+   * {@code pref}.
+   *
+   * @param obj other instance; {@code null} yields {@code false}
+   * @return {@code true} when superclass fields and the three LanguagePref
+   *         fields are equal
+   */
   @Override
   public boolean equals(Object obj) {
     if (this == obj) {
@@ -85,6 +149,12 @@ public class LanguagePref extends AbstractJsContactObject {
         && Objects.equals(pref, other.pref);
   }
 
+  /**
+   * {@inheritDoc} Mixes in {@code language}, {@code contexts}, and
+   * {@code pref}.
+   *
+   * @return hash of superclass plus the three LanguagePref fields
+   */
   @Override
   public int hashCode() {
     return Objects.hash(super.hashCode(), language, contexts, pref);

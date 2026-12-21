@@ -16,13 +16,23 @@
 package org.ietf.rfc.jscontact;
 
 /**
- * RFC 9553 CryptoKey resource.
+ * Cryptographic resource such as a public key or certificate associated with
+ * the entity represented by the Card (RFC 9553 Section 2.6.1).
+ * <p>
+ * Has all properties of {@link AbstractResource} (RFC 9553 Section 1.4.4).
+ * {@code @type} MUST be {@code "CryptoKey"} if set, never {@code "Resource"}.
+ * {@code uri} is mandatory on the wire; embedded key material uses a
+ * {@code data:} URI (RFC 9553 Figure 35). Stored on
+ * {@link Card#getCryptoKeys()} as {@code Id[CryptoKey]}.
  *
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */
 public class CryptoKey extends AbstractResource {
 
+  /**
+   * Default no-arg constructor. Sets {@code @type} to {@code "CryptoKey"}.
+   */
   public CryptoKey() {
     super("CryptoKey");
   }

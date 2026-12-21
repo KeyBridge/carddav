@@ -19,13 +19,26 @@ import org.ietf.rfc.carddav.AddressBook;
 import org.ietf.rfc.jscontact.util.JsContactJsonb;
 
 /**
- * Write an AddressBook as JSON wrapping nested Cards.
+ * Writes an {@link AddressBook} as JSON wrapping nested JSContact Cards.
+ * <p>
+ * This is JSON-B I/O of the in-memory collection type, not CardDAV HTTP and
+ * not a CARDDAV:addressbook-query / addressbook-multiget XML REPORT (RFC 6352
+ * §8). Nested Cards use {@link JsContactJsonb}. The document shape is the
+ * {@link AddressBook} bean (href, description, addressObjects with href, etag,
+ * and card), not a bare Card array.
  *
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */
 public class AddressBookWriter {
 
+  /**
+   * Serialize an AddressBook, including nested Cards, as JSON.
+   *
+   * @param book collection to write; {@code null} is encoded as JSON null by
+   *             the provider
+   * @return JSON text; never {@code null} on a non-null book
+   */
   public String write(AddressBook book) {
     return JsContactJsonb.jsonb().toJson(book);
   }
