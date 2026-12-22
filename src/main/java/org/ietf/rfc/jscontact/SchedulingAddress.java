@@ -65,6 +65,14 @@ public class SchedulingAddress extends AbstractJsContactObject {
     super("SchedulingAddress");
   }
 
+  /**
+   * True when {@code contexts} is non-null and non-empty. Does not allocate.
+   *
+   * @return true when contexts are present
+   */
+  public boolean hasContexts() {
+    return assigned(contexts);
+  }
 
   //<editor-fold defaultstate="collapsed" desc="Accessors">
   /**

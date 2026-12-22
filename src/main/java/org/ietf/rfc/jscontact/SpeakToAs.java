@@ -55,6 +55,14 @@ public class SpeakToAs extends AbstractJsContactObject {
     super("SpeakToAs");
   }
 
+  /**
+   * True when {@code pronouns} is non-null and non-empty. Does not allocate.
+   *
+   * @return true when pronouns are present
+   */
+  public boolean hasPronouns() {
+    return assigned(pronouns);
+  }
 
   /**
    * Adds pronouns under a generated RFC 9553 Section 1.4.1 {@code Id}. Java
