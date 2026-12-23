@@ -37,7 +37,7 @@ import org.ietf.rfc.vcard.type.VCardValueType;
  * This is the reverse of {@link JCardWriter}: RFC 7095 Section 4 converting
  * jCard into vCard, applied to the in-memory AST rather than vCard text. The
  * reader does not own a contact model of its own. JSContact conversion, if
- * needed, is {@link org.ietf.rfc.convert.CardConverter} after this parse.
+ * needed, is RFC 9555 in {@code lib-jscontact} after this parse.
  * <p>
  * The root JSON value is a jCard object: {@code ["vcard", [ properties… ]]}
  * (RFC 7095 §3.2). Each property array is name, parameters object, type,

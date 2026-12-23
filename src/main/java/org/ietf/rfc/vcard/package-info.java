@@ -18,10 +18,8 @@
  * <p>
  * This package models a vCard as an ordered list of content lines
  * ({@link org.ietf.rfc.vcard.VCard} of {@link org.ietf.rfc.vcard.VCardProperty}),
- * not one Java type per RFC 6350 property. It is a parallel AST to JSContact
- * ({@code org.ietf.rfc.jscontact}). JSContact is the canonical contact in this
- * library; vCard remains for interchange. Conversion between the two in-memory
- * models is RFC 9555 ({@code org.ietf.rfc.convert}), not ad-hoc field copies.
+ * not one Java type per RFC 6350 property. This library's canonical contact
+ * body is vCard. JSContact conversion is RFC 9555 in {@code lib-jscontact}.
  * <p>
  * RFC 6350 Section 3.3 defines a vCard entity as {@code BEGIN:VCARD},
  * {@code VERSION:4.0} immediately after BEGIN (Section 6.7.9), one or more

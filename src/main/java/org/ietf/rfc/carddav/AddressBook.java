@@ -20,62 +20,26 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import org.ietf.rfc.jscontact.Card;
+import org.ietf.rfc.vcard.VCard;
 
 /**
  * CardDAV address-book collection of {@link AddressObject} resources (RFC 6352
  * Section 5.2).
  * <p>
- * An address book collection is identified by a URL and contains address
- * object resources as its top-level non-collection children (RFC 6352 §4,
- * §5.2). This type is that logical collection: a local {@code href} for the
- * collection URL, an optional human-readable {@code description} (the
- * CARDDAV:addressbook-description property, RFC 6352 §6.2.1), and a list of
- * {@link AddressObject} children. It is not a WebDAV collection, does not
- * implement MKCOL, and does not nest address-book collections (RFC 6352
- * §5.2 restriction b).
+ * Each child's body is a {@link VCard} (RFC 6352 §5.1). JSContact conversion
+ * is {@code lib-jscontact} RFC 9555, not this type.
  * <p>
- * RFC 6352 stores vCard components in those children. In this library each
- * child's body is a JSContact {@link Card} (RFC 9553), not vCard text. That
- * is a library choice: JSContact is the canonical contact; vCard and jCard
- * remain conversion and codec surfaces.
- * <p>
- * Resource identity in the protocol is {@link AddressObject#getHref()} (RFC
- * 6352 §6.3.2: the URL is arbitrary and need not relate to vCard
- * properties). {@link Card#getUid()} is JSContact identity. RFC 6352 §5.1
- * requires the vCard UID unique in the collection; {@link #findByUid(String)}
- * and {@link #duplicateUids()} are CRM helpers for that rule, not the
- * protocol id.
+ * Resource identity is {@link AddressObject#getHref()}. vCard UID uniqueness
+ * ({@link #findByUid(String)}, {@link #duplicateUids()}) is the RFC 6352 §5.1
+ * helper, not the protocol id.
  *
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */
 public class AddressBook {
 
-  /**
-   * Collection URL identifying this address book (RFC 6352 §5.2).
-   * <p>
-   * Local field only; this type does not bind it to a WebDAV resource. May be
-   * {@code null} when the collection is not yet named.
-   */
   private String href;
-
-  /**
-   * Human-readable description of the collection (RFC 6352 §6.2.1
-   * CARDDAV:addressbook-description).
-   * <p>
-   * Optional. Presentation cue for users (“soccer team members”); not a
-   * protocol resource id.
-   */
   private String description;
-
-  /**
-   * Address object resources contained in this collection (RFC 6352 §5.1,
-   * §5.2).
-   * <p>
-   * Never exposed as {@code null} by {@link #getAddressObjects()}; an unset
-   * list is allocated empty and mutable. Order is insertion order.
-   */
   private List<AddressObject> addressObjects = new ArrayList<>();
 
   /**
@@ -85,49 +49,36 @@ public class AddressBook {
   }
 
   /**
-   * Append an address object resource to this collection (RFC 6352 §5.2).
-   * <p>
-   * Does not enforce href uniqueness or Card uid uniqueness. Callers that
-   * need the RFC 6352 §5.1 UID rule can check {@link #duplicateUids()} or
-   * {@link #findByUid(String)}.
+   * Append an address object resource.
    *
-   * @param object child to add; {@code null} is stored as a list element
+   * @param object child to add
    */
   public void addAddressObject(AddressObject object) {
     getAddressObjects().add(object);
   }
 
   /**
-   * Append a new {@link AddressObject} with the given href and Card body.
-   * <p>
-   * Convenience for {@link #addAddressObject(AddressObject)}. ETag is left
-   * unset.
+   * Append a new {@link AddressObject} with href and vCard body.
    *
-   * @param href CardDAV resource id of the child (RFC 6352 §6.3.2); may be
-   *             {@code null}
-   * @param card JSContact body; may be {@code null}
+   * @param href  CardDAV resource id; may be {@code null}
+   * @param vcard vCard body; may be {@code null}
    */
-  public void addAddressObject(String href, Card card) {
-    getAddressObjects().add(new AddressObject(href, card));
+  public void addAddressObject(String href, VCard vcard) {
+    getAddressObjects().add(new AddressObject(href, vcard));
   }
 
   /**
-   * CRM helper: first object whose {@link Card#getUid()} equals {@code uid}.
-   * <p>
-   * This is not the CardDAV resource id. Protocol identity is
-   * {@link AddressObject#getHref()}. RFC 6352 §5.1 says vCard UID MUST be
-   * unique in a collection; this lookup assumes that helper rule. Matching is
-   * exact string equality. Objects with a {@code null} Card are skipped.
+   * First object whose vCard UID equals {@code uid}.
    *
-   * @param uid JSContact uid to match; {@code null} yields {@code null}
-   * @return the first matching object, or {@code null} when none match
+   * @param uid UID to match; {@code null} yields {@code null}
+   * @return first match, or {@code null}
    */
   public AddressObject findByUid(String uid) {
     if (uid == null) {
       return null;
     }
     for (AddressObject o : getAddressObjects()) {
-      if (o.getCard() != null && uid.equals(o.getCard().getUid())) {
+      if (o.getVcard() != null && uid.equals(o.getVcard().firstValue("UID"))) {
         return o;
       }
     }
@@ -135,13 +86,10 @@ public class AddressBook {
   }
 
   /**
-   * First object whose {@link AddressObject#getHref()} equals {@code href}.
-   * <p>
-   * Href is the CardDAV resource id (RFC 6352 §5.2 / §6.3.2), not
-   * {@link Card#getUid()}. Matching is exact string equality.
+   * First object whose href equals {@code href}.
    *
-   * @param href collection-child URL to match; {@code null} yields {@code null}
-   * @return the first matching object, or {@code null} when none match
+   * @param href resource id; {@code null} yields {@code null}
+   * @return first match, or {@code null}
    */
   public AddressObject findByHref(String href) {
     if (href == null) {
@@ -156,23 +104,20 @@ public class AddressBook {
   }
 
   /**
-   * CRM helper: Card uids that appear more than once in this collection.
-   * <p>
-   * RFC 6352 §5.1 requires vCard UID unique in a collection. This method
-   * reports JSContact {@link Card#getUid()} values that violate that helper
-   * rule. Objects with a {@code null} Card or {@code null} uid are ignored.
-   * Order follows first occurrence.
+   * vCard UIDs that appear more than once (RFC 6352 §5.1 helper).
    *
-   * @return a new mutable list of duplicate uids; never {@code null}, empty
-   *         when all present uids are unique
+   * @return new mutable list; never {@code null}
    */
   public List<String> duplicateUids() {
     Map<String, Integer> counts = new LinkedHashMap<>();
     for (AddressObject o : getAddressObjects()) {
-      if (o.getCard() == null || o.getCard().getUid() == null) {
+      if (o.getVcard() == null) {
         continue;
       }
-      String uid = o.getCard().getUid();
+      String uid = o.getVcard().firstValue("UID");
+      if (uid == null) {
+        continue;
+      }
       counts.put(uid, counts.getOrDefault(uid, 0) + 1);
     }
     List<String> dups = new ArrayList<>();
@@ -185,50 +130,22 @@ public class AddressBook {
   }
 
   //<editor-fold defaultstate="collapsed" desc="Accessors">
-  /**
-   * Collection URL (RFC 6352 §5.2).
-   *
-   * @return the href, or {@code null} when unset
-   */
   public String getHref() {
     return href;
   }
 
-  /**
-   * Set the collection URL (RFC 6352 §5.2).
-   *
-   * @param href collection identifier; {@code null} clears it
-   */
   public void setHref(String href) {
     this.href = href;
   }
 
-  /**
-   * Human-readable collection description (RFC 6352 §6.2.1).
-   *
-   * @return the description, or {@code null} when unset
-   */
   public String getDescription() {
     return description;
   }
 
-  /**
-   * Set the human-readable collection description (RFC 6352 §6.2.1).
-   *
-   * @param description presentation text; {@code null} clears it
-   */
   public void setDescription(String description) {
     this.description = description;
   }
 
-  /**
-   * Address object children of this collection (RFC 6352 §5.1, §5.2).
-   * <p>
-   * Never returns {@code null}. An unset field is replaced with an empty
-   * mutable list that callers may add to.
-   *
-   * @return the live list of children; never {@code null}
-   */
   public List<AddressObject> getAddressObjects() {
     if (addressObjects == null) {
       addressObjects = new ArrayList<>();
@@ -236,14 +153,6 @@ public class AddressBook {
     return addressObjects;
   }
 
-  /**
-   * Replace the address object list.
-   * <p>
-   * {@code null} is stored as-is; the next {@link #getAddressObjects()}
-   * allocates an empty list.
-   *
-   * @param addressObjects new child list; {@code null} allowed
-   */
   public void setAddressObjects(List<AddressObject> addressObjects) {
     this.addressObjects = addressObjects;
   }
@@ -251,13 +160,6 @@ public class AddressBook {
 
   /**
    * {@inheritDoc}
-   * <p>
-   * Equality is href, description, and the address-object list, in that
-   * order. Two collections with the same Cards under different hrefs are not
-   * equal.
-   *
-   * @param obj other object; {@code null} yields {@code false}
-   * @return {@code true} when {@code obj} is an AddressBook with equal fields
    */
   @Override
   public boolean equals(Object obj) {
@@ -275,10 +177,6 @@ public class AddressBook {
 
   /**
    * {@inheritDoc}
-   * <p>
-   * Hash of href, description, and the address-object list.
-   *
-   * @return hash of the three equality fields
    */
   @Override
   public int hashCode() {

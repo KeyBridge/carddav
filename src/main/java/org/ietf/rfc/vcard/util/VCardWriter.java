@@ -19,7 +19,6 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
-import org.ietf.rfc.jscontact.util.JsonbUtcDateTimeAdapter;
 import org.ietf.rfc.vcard.DateAndOrTime;
 import org.ietf.rfc.vcard.VCard;
 import org.ietf.rfc.vcard.VCardParameter;
@@ -171,14 +170,12 @@ public class VCardWriter {
   }
 
   /**
-   * RFC 6350 Section 4.3.5 TIMESTAMP in basic format ({@code yyyymmddThhmmssZ}),
-   * derived from the RFC 3339 UTC spelling used by
-   * {@link JsonbUtcDateTimeAdapter}.
+   * RFC 6350 Section 4.3.5 TIMESTAMP in basic format ({@code yyyymmddThhmmssZ}).
    * @param instant complete timestamp; must not be {@code null}
    * @return basic-format UTC timestamp; never {@code null}
    */
   private static String compactTimestamp(Instant instant) {
-    String rfc = new JsonbUtcDateTimeAdapter().adaptToJson(instant);
+    String rfc = UtcDateTimeFormat.format(instant);
     // RFC 6350 §4.3.5 basic format: 20191015T231000Z, not RFC 3339 with hyphens/colons
     return rfc.replace("-", "").replace(":", "");
   }

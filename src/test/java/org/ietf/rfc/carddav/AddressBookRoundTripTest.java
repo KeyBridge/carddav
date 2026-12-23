@@ -17,13 +17,13 @@ package org.ietf.rfc.carddav;
 
 import org.ietf.rfc.carddav.util.AddressBookReader;
 import org.ietf.rfc.carddav.util.AddressBookWriter;
-import org.ietf.rfc.jscontact.Card;
-import org.ietf.rfc.jscontact.builder.CardBuilder;
+import org.ietf.rfc.vcard.VCard;
+import org.ietf.rfc.vcard.builder.VCardBuilder;
 import org.junit.Assert;
 import org.junit.Test;
 
 /**
- * AddressBook JSON round-trip. href is the resource id.
+ * AddressBook JSON round-trip. Body is vCard; href is the resource id.
  *
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
@@ -32,16 +32,18 @@ public class AddressBookRoundTripTest {
 
   @Test
   public void roundTrip() {
-    Card card = new CardBuilder().person();
+    VCard vcard = new VCardBuilder().person();
     AddressBook book = new AddressBook();
     book.setHref("/addressbooks/user/");
     book.setDescription("personal");
-    book.addAddressObject("/addressbooks/user/" + card.getUid() + ".vcf", card);
+    book.addAddressObject("/addressbooks/user/" + vcard.firstValue("UID") + ".vcf", vcard);
     String json = new AddressBookWriter().write(book);
     AddressBook again = new AddressBookReader().read(json);
     Assert.assertEquals(book.getHref(), again.getHref());
-    Assert.assertEquals(card.getUid(), again.getAddressObjects().get(0).getCard().getUid());
-    Assert.assertEquals(book.getAddressObjects().get(0).getHref(), again.getAddressObjects().get(0).getHref());
+    Assert.assertEquals(vcard.firstValue("UID"),
+        again.getAddressObjects().get(0).getVcard().firstValue("UID"));
+    Assert.assertEquals(book.getAddressObjects().get(0).getHref(),
+        again.getAddressObjects().get(0).getHref());
     Assert.assertTrue(again.duplicateUids().isEmpty());
   }
 }

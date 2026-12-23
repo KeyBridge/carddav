@@ -1,81 +1,53 @@
-# Developer guide
+# Developer guide — lib-ietf-carddav
 
-How to build this module and how to read, write, and convert contacts.
+How vCard and CardDAV fit together, how to think about this library, and how to read and write cards.
 
-If you only need the one-glance picture (what this is, what you can do, which RFCs), start at the [README](../README.md). This page is the how. Agents: start at [AGENTS.md](../AGENTS.md).
+Agents: [AGENTS.md](../AGENTS.md). JSContact and RFC 9555: [`lib-jscontact`](../../jmap/lib-jscontact/). JMAP family: [`../jmap/README.md`](../../jmap/README.md).
 
-## What you are holding
+## Who this is for
 
-One in-memory contact: JSContact `Card`. Two interchange formats on a parallel vCard AST: vCard 4 text and jCard JSON. One converter between those worlds. A thin address-book collection of cards.
+Someone who has a `.vcf` file, a CardDAV-shaped address book, or a jCard JSON document, and needs an in-memory Java model. This jar is the vCard stack. JSContact `Card` lives in `lib-jscontact`.
+
+## What vCard and CardDAV are
+
+**vCard 4** (RFC 6350) is a text document:
+
+```text
+BEGIN:VCARD
+VERSION:4.0
+FN:Jane Doe
+EMAIL:jane@example.com
+END:VCARD
+```
+
+Properties are a list (`FN`, `EMAIL`, `TEL`, `ADR`, …), each with a name, optional group, parameters (`TYPE=work`), and a value. The same property name may appear more than once. That list is the AST: `VCard` plus `VCardProperty`.
+
+**jCard** (RFC 7095) is JSON over that same AST. A jCard reader returns a `VCard`. A jCard writer takes a `VCard`.
+
+**CardDAV** (RFC 6352) is HTTP + WebDAV for address books. Each contact is a resource whose body is a vCard. This library models the address book (`AddressBook` of `AddressObject`s). `AddressObject.href` is the resource id (often the filename, `jane.vcf`). The body is `VCard`.
 
 ```text
   .vcf / vCard text     jCard JSON
            \               /
             \             /
              v           v
-              VCard AST  -------- RFC 9555 ------->  Card  <--- JSContact JSON
-             (property list)      CardConverter      (Id maps)
+              VCard AST
+             AddressBook / AddressObject
 ```
 
-Call the **reader/writer** for the format you have. Call **`CardConverter`** only when you must change model. Do not copy fields by hand.
+JSContact conversion is `Rfc9555CardConverter` in `lib-jscontact`.
 
-## Build
+## How to think about it
 
-Coordinates: `org.ietf.rfc:carddav:1.0.0`. Language: JDK 11. Parent: `keybridge-lib` 1.3.0.
+**Keep CardDAV state on `VCard`.** Convert to JSContact at the edge, in `lib-jscontact`, when a caller needs a `Card`.
 
-```xml
-<dependency>
-  <groupId>org.ietf.rfc</groupId>
-  <artifactId>carddav</artifactId>
-  <version>1.0.0</version>
-</dependency>
-```
+**Two identities.** `AddressObject.href` is the CardDAV resource id. The vCard UID is `firstValue("UID")`.
 
-JSON-B and JSON-P APIs are **provided**. You supply implementations at runtime. Tests in this module use Eclipse Yasson and Parsson.
+**jCard and JSContact.** jCard is `["vcard", [ …properties… ]]`. JSContact is `{ "@type": "Card", "uid": …, "emails": { … } }`. Different RFCs, different jars.
 
-From the module directory:
-
-```bash
-mvn -f pom.xml test
-```
-
-The IDE compiles during co-development. Readers and writers plus the friendly accessors (`addEmail`, `primaryEmail`, …) are the surfaces the tests prove.
-
-## JSContact
-
-Canonical type: `org.ietf.rfc.jscontact.Card` (RFC 9553). Media type: `application/jscontact+json`.
-
-`uid` and `version` are mandatory on the wire. `Card.getInstance(uid)` sets both (`version` is `"1.0"`). Multi-valued properties are `Map<String, T>` keyed by RFC 9553 Id. Getters never return null — they allocate an empty map or list. `add*` generates an Id; `put*(id, …)` uses yours; `primary*` picks the lowest `pref` (1 is most preferred).
-
-```java
-import org.ietf.rfc.jscontact.Card;
-import org.ietf.rfc.jscontact.EmailAddress;
-import org.ietf.rfc.jscontact.Name;
-import org.ietf.rfc.jscontact.util.CardReader;
-import org.ietf.rfc.jscontact.util.CardWriter;
-
-Card card = Card.getInstance("urn:uuid:f81d4fae-7dec-11d0-a765-00a0c91e6bf6");
-
-Name name = new Name();
-name.setFull("Jane Doe");
-card.setName(name);
-
-EmailAddress email = new EmailAddress();
-email.setAddress("jane@example.com");
-card.addEmail(email);           // generates an Id
-EmailAddress work = card.primaryEmail();
-
-String json = new CardWriter().write(card);
-Card roundTrip = new CardReader().read(json);
-```
-
-`CardReader` / `CardWriter` also take `Reader` / `Writer` and `InputStream` / `OutputStream`. They do not close those streams. Unset fields are omitted from JSON. UTCDateTime is `Instant` (RFC 3339, uppercase, offset `Z`). Language is `Locale`.
-
-Unknown vCard material that survived conversion lives on `vCardProps`, `vCardParams`, and `vCardName` (RFC 9555). Leave it there if you round-trip.
+**Property lookup is case-insensitive** (`vcard.first("EMAIL")` matches `email`). The writer always emits `BEGIN:VCARD`, `VERSION:4.0`, properties, `END:VCARD`.
 
 ## vCard 4
-
-Type: `org.ietf.rfc.vcard.VCard` — an ordered list of `VCardProperty`. Not the CRM contact. Use it when the file or peer is `.vcf`.
 
 ```java
 import org.ietf.rfc.vcard.VCard;
@@ -85,15 +57,13 @@ import org.ietf.rfc.vcard.util.VCardWriter;
 String text = "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Jane Doe\r\nEMAIL:jane@example.com\r\nEND:VCARD\r\n";
 VCard vcard = new VCardReader().read(text);
 String again = new VCardWriter().write(vcard);
+
+VCard built = new VCard();
+built.addProperty("FN", "Jane Doe");
+built.addProperty("EMAIL", "jane@example.com");
 ```
 
-The writer always emits `BEGIN:VCARD`, `VERSION:4.0`, then properties, then `END:VCARD`, folded at 75 octets, CRLF line ends. BEGIN/END/VERSION on the AST are not stored by the reader and not written again. Property lookup is case-insensitive (`vcard.first("EMAIL")`, `vcard.properties("TEL")`). Structured values (N, ADR, ORG, …) are lists of components. Incomplete dates stay `DateAndOrTime`, not a fake `LocalDate`.
-
-Charset is UTF-8. vCard 2.1/3 quoted-printable is not supported.
-
 ## jCard
-
-Same AST as vCard. `JCardReader` / `JCardWriter` are RFC 7095 JSON over that AST — there is no third contact type.
 
 ```java
 import org.ietf.rfc.jcard.util.JCardReader;
@@ -104,61 +74,58 @@ VCard fromJson = new JCardReader().read(jcardJson);
 String jcardJson = new JCardWriter().write(fromJson);
 ```
 
-The document is `["vcard", [ properties… ]]`. VERSION is mandatory in jCard, always emitted first as `"4.0"`, and not stored on the AST.
-
-To reach JSContact: read jCard → `VCard` → `CardConverter.toJsContact`. The reverse is `toVCard` then `JCardWriter`.
-
-## Convert (RFC 9555)
-
-```java
-import org.ietf.rfc.convert.CardConverter;
-import org.ietf.rfc.convert.Rfc9555CardConverter;
-import org.ietf.rfc.jscontact.Card;
-import org.ietf.rfc.vcard.VCard;
-
-CardConverter conv = Rfc9555CardConverter.getInstance();
-Card card = conv.toJsContact(vcard);
-VCard back = conv.toVCard(card);
-```
-
-The converter is stateless. A vCard without UID gets a stable generated `Card.uid` (same vCard → same uid), not a random UUID. PROP-ID becomes the JSContact map Id; on the way back, every multi-valued property gets PROP-ID. Unmapped pieces use `vCardProps` / `vCardParams` / `vCardName` (and the reverse JSPROP path). Do not invent a private field mapping.
-
-Typical import: `VCardReader` or `JCardReader` → `toJsContact` → work on `Card`. Typical export: `toVCard` → `VCardWriter` or `JCardWriter`.
-
 ## Address book
 
-`AddressBook` is a collection. `AddressObject` is one child: `href` (CardDAV resource id), `etag`, and a JSContact `Card`. RFC 6352’s extra media types are a later HTTP concern; the body here is always `Card`.
+`AddressObject` body is `VCard`. `href` is the CardDAV resource id.
 
 ```java
 import org.ietf.rfc.carddav.AddressBook;
+import org.ietf.rfc.vcard.VCard;
 import org.ietf.rfc.carddav.util.AddressBookReader;
 import org.ietf.rfc.carddav.util.AddressBookWriter;
 
 AddressBook book = new AddressBook();
-book.setHref("/addressbooks/jane/");
-book.addAddressObject("card-1.vcf", card);
-
+book.addAddressObject("jane.vcf", vcard);
 String json = new AddressBookWriter().write(book);
-AddressBook roundTrip = new AddressBookReader().read(json);
-
-book.findByHref("card-1.vcf");
-book.findByUid(card.getUid());   // CRM helper, not the protocol id
+AddressBook again = new AddressBookReader().read(json);
 ```
 
-`findByUid` / `duplicateUids` enforce the RFC 6352 “UID unique in the collection” rule on `Card.uid`. Protocol identity remains `href`.
+Address-book JSON uses `CardDavJsonb` and embeds vCard text in the object.
 
-No OPTIONS, REPORT, MKCOL, or WebDAV properties in this module.
+## Convert to JSContact
 
-## Conventions that surprise once
+Use `org.ietf.rfc:jscontact` (`Rfc9555CardConverter`). Read vCard text here, convert there:
 
-| Fact | Why |
+```java
+import org.ietf.rfc.convert.Rfc9555CardConverter;
+import org.ietf.rfc.jscontact.Card;
+import org.ietf.rfc.vcard.VCard;
+import org.ietf.rfc.vcard.util.VCardReader;
+
+VCard vcard = new VCardReader().read(text);
+Card card = Rfc9555CardConverter.getInstance().toJsContact(vcard);
+```
+
+## Maven
+
+Coordinates: `org.ietf.rfc:ietf-carddav:2.0.0-SNAPSHOT`. JDK 11. Parent: `keybridge-lib` 1.3.0. JSON-B / JSON-P APIs are `provided`.
+
+```xml
+<dependency>
+  <groupId>org.ietf.rfc</groupId>
+  <artifactId>ietf-carddav</artifactId>
+  <version>2.0.0-SNAPSHOT</version>
+</dependency>
+```
+
+```bash
+mvn -f pom.xml test
+```
+
+## Related libraries
+
+| Need | Open |
 |---|---|
-| Map getters return empty, never null | Callers mutate; JSON-B still omits unset when you never touch the getter |
-| `addEmail` is not on the wire | `@JsonbTransient` helpers; the map is the RFC property |
-| `Instant` / `Locale` in memory | RFC strings only at the codec |
-| jCard shares `VCard` | RFC 7095 is a JSON encoding of vCard, not a third model |
-| `AddressObject` is pinned to `Card` | Canonical contact; conversion is codecs, not a type hierarchy |
-
-## Held
-
-xCard (RFC 6351) codecs, CardDAV HTTP/WebDAV, JPA. RFC texts for this pass (and xCard) are in [`rfc/`](rfc/).
+| JSContact Card and RFC 9555 | `~/Workspace/lib/oss/jmap/lib-jscontact` |
+| JMAP protocol | `~/Workspace/lib/oss/jmap/lib-jmap` |
+| Spec text | `docs/rfc/rfc6350.txt`, `rfc6352.txt`, `rfc7095.txt` |

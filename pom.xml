@@ -8,16 +8,16 @@
   </parent>
 
   <groupId>org.ietf.rfc</groupId>
-  <artifactId>carddav</artifactId>
-  <version>1.0.0</version>
+  <artifactId>ietf-carddav</artifactId>
+  <version>2.0.0-SNAPSHOT</version>
   <packaging>jar</packaging>
 
-  <name>lib-carddav</name>
-  <description>CardDAV and JSContact implementation in Java
+  <name>lib-ietf-carddav</name>
+  <description>CardDAV and vCard implementation in Java
 
-    In-memory types and codecs for JSContact (RFC 9553), vCard 4 (RFC 6350,
-    RFC 9554), jCard (RFC 7095), conversion (RFC 9555), and a thin CardDAV
-    address-book resource model (RFC 6352).
+    In-memory types and codecs for vCard 4 (RFC 6350, RFC 9554), jCard
+    (RFC 7095), and a thin CardDAV address-book resource model (RFC 6352)
+    whose address-object body is VCard. JSContact is lib-jscontact.
   </description>
 
   <licenses>

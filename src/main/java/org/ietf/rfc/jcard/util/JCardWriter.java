@@ -27,19 +27,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import org.ietf.rfc.jscontact.util.JsonbUtcDateTimeAdapter;
 import org.ietf.rfc.vcard.VCard;
 import org.ietf.rfc.vcard.VCardParameter;
 import org.ietf.rfc.vcard.VCardProperty;
 import org.ietf.rfc.vcard.type.VCardValueType;
+import org.ietf.rfc.vcard.util.UtcDateTimeFormat;
 
 /**
  * Writes a vCard {@link VCard} AST as RFC 7095 jCard JSON.
  * <p>
  * This is RFC 7095 Section 3 converting vCard to jCard, applied to the
  * in-memory AST rather than unfolded vCard text. The writer does not own a
- * contact model of its own. JSContact conversion, if needed, is
- * {@link org.ietf.rfc.convert.CardConverter} before this write.
+ * contact model of its own. JSContact conversion, if needed, is RFC 9555 in
+ * {@code lib-jscontact} before this write.
  * <p>
  * The document is {@code ["vcard", [ properties… ]]} (RFC 7095 §3.2). VERSION
  * is always the first property and always {@code 4.0} (RFC 7095 §3.3.1.1).
@@ -170,7 +170,7 @@ public class JCardWriter {
       }
       b.add(outer);
     } else if (p.getTimestampValue() != null) {
-      b.add(new JsonbUtcDateTimeAdapter().adaptToJson(p.getTimestampValue()));
+      b.add(UtcDateTimeFormat.format(p.getTimestampValue()));
     } else if (p.getDateValue() != null) {
       b.add(p.getDateValue().format(DateTimeFormatter.ISO_LOCAL_DATE));
     } else {

@@ -19,8 +19,7 @@
  * jCard is a JSON representation of vCard, not a third contact model. The
  * in-memory type is still {@link org.ietf.rfc.vcard.VCard}. This package
  * serializes that AST to the RFC 7095 array form and parses it back. JSContact
- * conversion is RFC 9555 in {@link org.ietf.rfc.convert}; jCard rides the
- * vCard AST (RFC 9555 §1.1).
+ * conversion is RFC 9555 in {@code lib-jscontact}; jCard rides the vCard AST.
  * <p>
  * RFC 7095 Section 3 converts vCard to jCard. A jCard object is an array of
  * two elements: the string {@code "vcard"} and an array of properties
