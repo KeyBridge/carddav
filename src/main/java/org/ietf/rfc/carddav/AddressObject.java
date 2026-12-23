@@ -24,7 +24,7 @@ import org.ietf.rfc.vcard.VCard;
  * An address object resource is a child of an address-book collection and
  * holds a single contact. RFC 6352 uses vCard as the default body and
  * requires that vCard UID be unique in the collection (RFC 6352 §5.1). The
- * body is a {@link VCard}. JSContact lives in {@code lib-jscontact}.
+ * body is a {@link VCard}.
  * <p>
  * {@link #href} is the CardDAV resource identifier: the URL of this child in
  * the collection (RFC 6352 §5.2, §6.3.2). {@link VCard} UID is the vCard

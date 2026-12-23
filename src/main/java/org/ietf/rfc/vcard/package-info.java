@@ -19,7 +19,7 @@
  * This package models a vCard as an ordered list of content lines
  * ({@link org.ietf.rfc.vcard.VCard} of {@link org.ietf.rfc.vcard.VCardProperty}),
  * not one Java type per RFC 6350 property. This library's canonical contact
- * body is vCard. JSContact conversion is RFC 9555 in {@code lib-jscontact}.
+ * body is vCard.
  * <p>
  * RFC 6350 Section 3.3 defines a vCard entity as {@code BEGIN:VCARD},
  * {@code VERSION:4.0} immediately after BEGIN (Section 6.7.9), one or more
@@ -28,7 +28,8 @@
  * readers drop BEGIN/END/VERSION and writers always emit them. Property names
  * and parameter names are case-insensitive (Section 3.3). The charset is UTF-8
  * with no override (Section 3.1). RFC 9554 extends ADR and N structured values
- * (Sections 2.1 and 2.2) and adds properties and parameters used with JSContact.
+ * (Sections 2.1 and 2.2) and adds properties and parameters (CREATED,
+ * PRONOUNS, and related).
  * <p>
  * Parameters are {@link org.ietf.rfc.vcard.VCardParameter}: RFC 6350 Section 5
  * (LANGUAGE, VALUE, PREF, ALTID, PID, TYPE, MEDIATYPE, CALSCALE, SORT-AS, GEO,

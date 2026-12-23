@@ -34,7 +34,7 @@ import java.util.Objects;
  * Fields are ISO 8601 basic-format components (Section 4.3). Absent parts are
  * {@code null}, not zero. {@link #isUtc()} is the {@code Z} UTC designator
  * (Section 4.3 {@code utc-designator}); a numeric UTC offset is not stored
- * here. This is not a JSContact {@code PartialDate} and not a wire string.
+ * here. This is not a wire string.
  * @author Key Bridge
  * @since v1.0.0 created 2026-12-21
  */

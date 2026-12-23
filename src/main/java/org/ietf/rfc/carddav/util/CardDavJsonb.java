@@ -21,7 +21,7 @@ import jakarta.json.bind.JsonbConfig;
 
 /**
  * JSON-B for AddressBook documents. Nested address-object bodies are vCard
- * text, not JSContact.
+ * text.
  *
  * @author Key Bridge
  * @since v2.0.0 created 2026-12-23

@@ -38,8 +38,7 @@ import org.ietf.rfc.vcard.util.UtcDateTimeFormat;
  * <p>
  * This is RFC 7095 Section 3 converting vCard to jCard, applied to the
  * in-memory AST rather than unfolded vCard text. The writer does not own a
- * contact model of its own. JSContact conversion, if needed, is RFC 9555 in
- * {@code lib-jscontact} before this write.
+ * contact model of its own.
  * <p>
  * The document is {@code ["vcard", [ properties… ]]} (RFC 7095 §3.2). VERSION
  * is always the first property and always {@code 4.0} (RFC 7095 §3.3.1.1).
@@ -122,8 +121,9 @@ public class JCardWriter {
    * parameters are omitted (RFC 7095 §3.4.1); the type identifier is the
    * third element, defaulting via {@link VCardValueType#defaultFor(String)}
    * when the AST has no type. A single-valued structured component is a JSON
-   * string; a multi-valued component is a nested array. TIMESTAMP uses the
-   * RFC 9553 UTCDateTime adapter; DATE uses ISO-8601 local date. Multi-valued
+   * string; a multi-valued component is a nested array. TIMESTAMP uses
+   * {@link org.ietf.rfc.vcard.util.UtcDateTimeFormat}; DATE uses ISO-8601
+   * local date. Multi-valued
    * TEXT appends extra array elements (RFC 7095 §3.3).
    *
    * @param p source property with a non-null name; never {@code null}

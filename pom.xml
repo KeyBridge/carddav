@@ -17,7 +17,7 @@
 
     In-memory types and codecs for vCard 4 (RFC 6350, RFC 9554), jCard
     (RFC 7095), and a thin CardDAV address-book resource model (RFC 6352)
-    whose address-object body is VCard. JSContact is lib-jscontact.
+    whose address-object body is VCard.
   </description>
 
   <licenses>

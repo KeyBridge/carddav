@@ -18,9 +18,8 @@
  * model, not the protocol.
  * <p>
  * Each {@link org.ietf.rfc.carddav.AddressObject} holds a
- * {@link org.ietf.rfc.vcard.VCard} body (RFC 6352 §5.1). JSContact is
- * {@code lib-jscontact}. This package does not implement OPTIONS, REPORT,
- * MKCOL, filters, WebDAV properties, or HTTP.
+ * {@link org.ietf.rfc.vcard.VCard} body (RFC 6352 §5.1). This package does
+ * not implement OPTIONS, REPORT, MKCOL, filters, WebDAV properties, or HTTP.
  *
  * @see org.ietf.rfc.carddav.AddressBook
  * @see org.ietf.rfc.carddav.AddressObject

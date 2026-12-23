@@ -26,8 +26,7 @@ import org.ietf.rfc.vcard.VCard;
  * CardDAV address-book collection of {@link AddressObject} resources (RFC 6352
  * Section 5.2).
  * <p>
- * Each child's body is a {@link VCard} (RFC 6352 §5.1). JSContact conversion
- * is {@code lib-jscontact} RFC 9555, not this type.
+ * Each child's body is a {@link VCard} (RFC 6352 §5.1).
  * <p>
  * Resource identity is {@link AddressObject#getHref()}. vCard UID uniqueness
  * ({@link #findByUid(String)}, {@link #duplicateUids()}) is the RFC 6352 §5.1

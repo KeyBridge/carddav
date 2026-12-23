@@ -2,11 +2,11 @@
 
 How vCard and CardDAV fit together, how to think about this library, and how to read and write cards.
 
-Agents: [AGENTS.md](../AGENTS.md). JSContact and RFC 9555: [`lib-jscontact`](../../jmap/lib-jscontact/). JMAP family: [`../jmap/README.md`](../../jmap/README.md).
+Agents: [AGENTS.md](../AGENTS.md).
 
 ## Who this is for
 
-Someone who has a `.vcf` file, a CardDAV-shaped address book, or a jCard JSON document, and needs an in-memory Java model. This jar is the vCard stack. JSContact `Card` lives in `lib-jscontact`.
+Someone who has a `.vcf` file, a CardDAV-shaped address book, or a jCard JSON document, and needs an in-memory Java model. This jar is the vCard / CardDAV compatibility stack.
 
 ## What vCard and CardDAV are
 
@@ -20,11 +20,11 @@ EMAIL:jane@example.com
 END:VCARD
 ```
 
-Properties are a list (`FN`, `EMAIL`, `TEL`, `ADR`, …), each with a name, optional group, parameters (`TYPE=work`), and a value. The same property name may appear more than once. That list is the AST: `VCard` plus `VCardProperty`.
+Properties are a list (`FN`, `EMAIL`, `TEL`, `ADR`, …), each with a name, optional group, parameters (`TYPE=work`), and a value. The same property name may appear more than once. That list is the AST: `VCard` plus `VCardProperty`. RFC 9554 additions (CREATED, GRAMGENDER, LANGUAGE, PRONOUNS, SOCIALPROFILE, extra N/ADR components) are ordinary properties and structured values on that list, not a second type graph.
 
-**jCard** (RFC 7095) is JSON over that same AST. A jCard reader returns a `VCard`. A jCard writer takes a `VCard`.
+**jCard** (RFC 7095) is JSON over that same AST. A jCard reader returns a `VCard`. A jCard writer takes a `VCard`. It is the array form `["vcard", [ …properties… ]]`, not a second contact type.
 
-**CardDAV** (RFC 6352) is HTTP + WebDAV for address books. Each contact is a resource whose body is a vCard. This library models the address book (`AddressBook` of `AddressObject`s). `AddressObject.href` is the resource id (often the filename, `jane.vcf`). The body is `VCard`.
+**CardDAV** (RFC 6352) is HTTP + WebDAV for address books. Each contact is a resource whose body is a vCard. This library models the address book (`AddressBook` of `AddressObject`s). `AddressObject.href` is the resource id (often the filename, `jane.vcf`). The body is `VCard`. This jar does not implement OPTIONS, REPORT, MKCOL, or HTTP.
 
 ```text
   .vcf / vCard text     jCard JSON
@@ -35,15 +35,11 @@ Properties are a list (`FN`, `EMAIL`, `TEL`, `ADR`, …), each with a name, opti
              AddressBook / AddressObject
 ```
 
-JSContact conversion is `Rfc9555CardConverter` in `lib-jscontact`.
-
 ## How to think about it
 
-**Keep CardDAV state on `VCard`.** Convert to JSContact at the edge, in `lib-jscontact`, when a caller needs a `Card`.
+**Keep CardDAV state on `VCard`.**
 
-**Two identities.** `AddressObject.href` is the CardDAV resource id. The vCard UID is `firstValue("UID")`.
-
-**jCard and JSContact.** jCard is `["vcard", [ …properties… ]]`. JSContact is `{ "@type": "Card", "uid": …, "emails": { … } }`. Different RFCs, different jars.
+**Two identities.** `AddressObject.href` is the CardDAV resource id. The vCard UID is `firstValue("UID")`. They are not interchangeable.
 
 **Property lookup is case-insensitive** (`vcard.first("EMAIL")` matches `email`). The writer always emits `BEGIN:VCARD`, `VERSION:4.0`, properties, `END:VCARD`.
 
@@ -92,20 +88,6 @@ AddressBook again = new AddressBookReader().read(json);
 
 Address-book JSON uses `CardDavJsonb` and embeds vCard text in the object.
 
-## Convert to JSContact
-
-Use `org.ietf.rfc:jscontact` (`Rfc9555CardConverter`). Read vCard text here, convert there:
-
-```java
-import org.ietf.rfc.convert.Rfc9555CardConverter;
-import org.ietf.rfc.jscontact.Card;
-import org.ietf.rfc.vcard.VCard;
-import org.ietf.rfc.vcard.util.VCardReader;
-
-VCard vcard = new VCardReader().read(text);
-Card card = Rfc9555CardConverter.getInstance().toJsContact(vcard);
-```
-
 ## Maven
 
 Coordinates: `org.ietf.rfc:ietf-carddav:2.0.0-SNAPSHOT`. JDK 11. Parent: `keybridge-lib` 1.3.0. JSON-B / JSON-P APIs are `provided`.
@@ -122,10 +104,6 @@ Coordinates: `org.ietf.rfc:ietf-carddav:2.0.0-SNAPSHOT`. JDK 11. Parent: `keybri
 mvn -f pom.xml test
 ```
 
-## Related libraries
+## Spec text
 
-| Need | Open |
-|---|---|
-| JSContact Card and RFC 9555 | `~/Workspace/lib/oss/jmap/lib-jscontact` |
-| JMAP protocol | `~/Workspace/lib/oss/jmap/lib-jmap` |
-| Spec text | `docs/rfc/rfc6350.txt`, `rfc6352.txt`, `rfc7095.txt` |
+Copies live under `docs/rfc/`: `rfc6350.txt`, `rfc6352.txt`, `rfc6868.txt`, `rfc7095.txt`, `rfc9554.txt`.

@@ -27,8 +27,7 @@ import java.time.temporal.ChronoField;
  * values.
  * <p>
  * Letters uppercase, offset {@code Z}, fractional seconds only when non-zero
- * and without trailing zeros. Lives here so vCard/jCard codecs do not depend
- * on JSContact JSON-B adapters.
+ * and without trailing zeros. Shared by the vCard and jCard codecs.
  *
  * @author Key Bridge
  * @since v2.0.0 created 2026-12-23

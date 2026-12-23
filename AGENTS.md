@@ -1,10 +1,10 @@
 # lib-ietf-carddav
 
-How to **use** this library. Path: `~/Workspace/lib/oss/lib-ietf-carddav`. Canonical type is `org.ietf.rfc.vcard.VCard`. JSContact is `~/Workspace/lib/oss/jmap/lib-jscontact`. Why lives under [Requirements](#requirements).
+How to **use** this library. Path: `~/Workspace/lib/oss/lib-ietf-carddav`. Canonical type is `org.ietf.rfc.vcard.VCard`. Why lives under [Requirements](#requirements).
 
 Maven: `org.ietf.rfc:ietf-carddav:2.0.0-SNAPSHOT`. JDK 11. JSON-B/JSON-P APIs are `provided`. JUnit 4 via `mvn test`. No `record`.
 
-Docs: [README.md](README.md), [developer guide](docs/developer-guide.md). JMAP family: `~/Workspace/lib/oss/jmap/README.md`.
+Docs: [README.md](README.md), [developer guide](docs/developer-guide.md).
 
 ```text
 .vcf / vCard text  <-->  VCard AST  <-->  jCard JSON
@@ -19,18 +19,18 @@ Docs: [README.md](README.md), [developer guide](docs/developer-guide.md). JMAP f
 | `.vcf` / vCard 4 text | `VCardReader` / `VCardWriter` |
 | jCard JSON | `JCardReader` / `JCardWriter` (returns/takes `VCard`) |
 | Address book | `AddressBook` + `AddressObject` (body is `VCard`) |
-
-JSContact JSON and RFC 9555 conversion: `org.ietf.rfc:jscontact`.
+| Address-book JSON | `AddressBookReader` / `AddressBookWriter` (embeds vCard text) |
 
 ## Do
 
-- Keep CardDAV state on `VCard`. Convert to JSContact at the edge in lib-jscontact.
+- Keep CardDAV state on `VCard`.
 - Address-book identity: `AddressObject.href` is the resource id. vCard UID is `firstValue("UID")`.
+- Treat RFC 9554 additions (CREATED, PRONOUNS, extra N/ADR components, …) as ordinary `VCardProperty` entries.
 
 ## Do not
 
-- Do not depend on `lib-jscontact` or `lib-jmap`.
-- Do not put `org.ietf.rfc.jscontact.Card` on `AddressObject`.
+- Do not put a non-`VCard` body on `AddressObject`.
+- Do not add a conversion package or a second contact document type.
 - Do not implement CardDAV HTTP (OPTIONS, REPORT, MKCOL), xCard, or JPA here.
 - Do not add JUnit 5.
 
@@ -49,17 +49,16 @@ JSContact JSON and RFC 9555 conversion: `org.ietf.rfc:jscontact`.
 | Problem | Then |
 |---|---|
 | Why a rule exists | [Requirements](#requirements) below |
-| Spec text | `docs/rfc/rfc6350.txt`, `rfc6352.txt`, `rfc7095.txt` |
+| Spec text | `docs/rfc/rfc6350.txt`, `rfc6352.txt`, `rfc6868.txt`, `rfc7095.txt`, `rfc9554.txt` |
 | How vCard / CardDAV works | [docs/developer-guide.md](docs/developer-guide.md) |
-| JSContact / RFC 9555 | `~/Workspace/lib/oss/jmap/lib-jscontact` |
 
 ## Requirements
 
 ## This library is vCard and CardDAV only
 
-We do this because JSContact is a standalone JSON format used by CRM and JMAP Contacts, and CardDAV (RFC 6352) speaks vCard. Mixing them in this jar forced JMAP and CRM to take a CardDAV dependency.
+We do this because other contact formats are orthogonal. CardDAV (RFC 6352) speaks vCard.
 
-Therefore: vCard AST, jCard, and AddressObject/AddressBook only. Address-object body is `VCard`. No `org.ietf.rfc.jscontact`. No RFC 9555. No Maven dependency on jscontact.
+Therefore: vCard AST (including RFC 9554 as ordinary properties), jCard, and AddressObject/AddressBook only. Address-object body is `VCard`. No second contact type. No conversion package.
 
 Applies to: this library.
 Learned: 2026-12-23.
